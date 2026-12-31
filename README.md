@@ -66,7 +66,7 @@ The bottom-right reset control clears Eye of God's current and legacy session ke
 
 The old `bot-honeypot.html` and `bot-honeypot.js` names have been retired.
 
-- `/admin.html` is a disguised, read-only operations-console decoy. It contains no login form and does not collect credentials. Its status panel runs the Gates of Hell background workload for a fixed 10-second budget.
+- `/admin.html` is a disguised, read-only operations-console decoy. It contains no login form and does not collect credentials. Its status panel runs the Gates of Hell background workload for a fixed 10-second budget by default; a 100-point Viewer Confidence result raises this to the capped 30-second maximum.
 - `/v2/admin.html` is the cat-gallery decoy titled **T?E B?D??S.** It requests a fresh random cat image from CATAAS when loaded and runs the same background workload for a fixed 30-second budget, approximately three times the first page's work budget on the same device.
 - Both decoys set the same-tab marker `eyeofgod.admin-decoy.v1`. If a visitor later returns to the main gate in that tab, the existing gate classifies the decoy visit as a strong signal and selects Shadowrealm. Visiting a decoy does not grant clearance or redirect into `site.html`.
 

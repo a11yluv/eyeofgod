@@ -4,3 +4,8 @@ Disallow: /v2/admin.html
 Disallow: /site.html
 Disallow: /pow-worker.js
 Disallow: /decoy-worker.js
+Disallow: /eyeofgod/admin.html
+Disallow: /eyeofgod/v2/admin.html
+Disallow: /eyeofgod/site.html
+Disallow: /eyeofgod/pow-worker.js
+Disallow: /eyeofgod/decoy-worker.js

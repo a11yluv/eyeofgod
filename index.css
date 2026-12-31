@@ -15,11 +15,14 @@ body {
   font: 12px/1 monospace;
 }
 #gate {
+  width: 100%;
   min-height: 100svh;
-  display: grid;
-  place-content: center;
-  justify-items: center;
-  gap: 30px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 24px;
+  padding: 24px 16px;
 }
 #eye {
   position: relative;
@@ -59,3 +62,11 @@ body {
   transition: width .08s linear;
 }
 #rate { color: #fff; white-space: nowrap; }
+
+#eye.blink {
+  transform: scaleY(.045) !important;
+  transition: none !important;
+}
+#eye.blink #pupil {
+  visibility: hidden;
+}

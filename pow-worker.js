@@ -33,14 +33,18 @@ function hasLeadingZeroBits(bytes, bits) {
 }
 
 function meetsChallengeTarget(bytes, profile) {
+  if (profile === 'shadowrealm') {
+    const shadowTail = (bytes[3] << 8) | bytes[4];
+    return hasLeadingZeroBits(bytes, 19) && shadowTail < 2184;
+  }
   if (profile === 'cli') return hasLeadingZeroBits(bytes, 19);
   const partialTarget = (bytes[2] << 8) | bytes[3];
   return hasLeadingZeroBits(bytes, 16) && partialTarget < 60000;
 }
 
 async function runProofOfWork(data) {
-  const profile = data.profile === 'cli' ? 'cli' : 'standard';
-  const rounds = profile === 'cli' ? 72 : 40;
+  const profile = ['cli', 'shadowrealm'].includes(data.profile) ? data.profile : 'standard';
+  const rounds = profile === 'standard' ? 40 : 72;
   const workers = Math.max(1, Math.floor(data.workers));
   let counter = Math.max(0, Math.floor(data.worker));
   let count = 0;
@@ -66,13 +70,19 @@ async function runProofOfWork(data) {
 }
 
 async function runRemaining(data) {
-  const profile = data.profile === 'cli' ? 'cli' : 'standard';
+  const profile = ['cli', 'shadowrealm'].includes(data.profile) ? data.profile : 'standard';
   const stageOneHash = String(data.stageOneHash || '');
   if (!/^[a-f0-9]{64}$/i.test(stageOneHash)) {
     throw new Error('Invalid stage-one digest.');
   }
 
-  const settings = profile === 'cli' ? {
+  const settings = profile === 'shadowrealm' ? {
+    memoryMiB: 128,
+    memoryMixRounds: 122880,
+    accessesPerRound: 1024,
+    pbkdf2Iterations: 7200000,
+    modularSteps: 9000000
+  } : profile === 'cli' ? {
     memoryMiB: 128,
     memoryMixRounds: 4096,
     accessesPerRound: 1024,

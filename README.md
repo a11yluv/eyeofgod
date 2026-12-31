@@ -2,6 +2,10 @@
 
 Minimal GitHub Pages verification preview. The eye keeps the two supplied PNG layers: eye-base.png and eye-pupil.png. The visual gate contains only the eye, progress bar, and kH/s rate; the destination page has a small reset-verification control.
 
+## Motion and layout
+
+The pupil snaps to the latest pointer position in discrete 10–20 FPS steps, clamped to the eye's tracking range. It does not drift or randomly jump when the pointer is still. At each random blink opportunity (about every 2.2–6.4 seconds), there is a 43% chance of a one-frame squint; the pupil is hidden for that frame. The eye and progress readout are centered vertically and horizontally, with the bar directly under the eye.
+
 ## Separate challenge profiles
 
 ### Normal browsers
@@ -31,6 +35,12 @@ A heavier profile is selected when the browser exposes signals such as navigator
 This is detection of exposed automation fingerprints, not a guarantee that every CLI-controlled browser is detected. A Playwright/Puppeteer setup can hide or patch its fingerprints; an ordinary browser with an unusual setup can also be misclassified. The browser score is a heuristic, not a probability or identity check.
 
 The rate display counts completed nonce candidates per second, not individual SHA-256 calls. Each candidate performs the profile's full sequential hash chain.
+
+### Shadowrealm (multiple strong automation signals)
+
+The shadowrealm profile is reserved for a compound fingerprint: at least one Playwright/Puppeteer/Selenium/Phantom-style browser marker **and** a separate webdriver, headless-user-agent, or command-line-user-agent signal. It uses approximately 30× the CLI profile's expected challenge workload: 19 leading zero bits plus a 16-bit tail threshold of 2,184 (about 30× the nonce search), 128 MiB memory, 125,829,120 memory-mixing accesses, 7,200,000 PBKDF2 iterations, and 9,000,000 modular squarings. It deliberately keeps the same minimal loading screen.
+
+A browser cannot establish 100% human-versus-bot or AI identity from client-side signals. The compound fingerprint is a high-confidence automation match, not mathematical certainty; a patched automation browser can hide it, and a legitimate custom browser can expose it. The workload duration is hardware-dependent: 30× the CLI work does **not** guarantee exactly 10,000 seconds on every machine. This is also not server-enforced; the client can bypass it.
 
 ### Independent checks
 

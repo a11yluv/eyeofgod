@@ -1,9 +1,9 @@
 (() => {
   'use strict';
 
-  const CLEARANCE_KEY = 'eyeofgod.clearance.v5';
+  const CLEARANCE_KEY = 'eyeofgod.clearance.v6';
   const ASSESSMENT_KEY = 'eyeofgod.assessment.v2';
-  const SALT = 'eyeofgod-pages-preview-v5';
+  const SALT = 'eyeofgod-pages-preview-v6';
   const gate = document.getElementById('gate');
   const bar = document.getElementById('bar');
   const progress = document.getElementById('progress');
@@ -18,6 +18,7 @@
       'eyeofgod.clearance.v2',
       'eyeofgod.clearance.v3',
       'eyeofgod.clearance.v4',
+      'eyeofgod.clearance.v5',
       'eyeofgod.assessment.v1'
     ].forEach(key => sessionStorage.removeItem(key));
   }
@@ -37,7 +38,7 @@
   try {
     removeLegacyState();
     const saved = readJson(CLEARANCE_KEY);
-    if (saved && saved.version === 4 && typeof saved.proof === 'string' && /^[a-f0-9]{64}$/i.test(saved.proof)) {
+    if (saved && saved.version === 6 && typeof saved.proof === 'string' && /^[a-f0-9]{64}$/i.test(saved.proof)) {
       enterSite();
       return;
     }
@@ -77,6 +78,9 @@
       !['navigator.webdriver', 'headless-or-automation-user-agent', 'command-line-user-agent'].includes(flag)
     );
     const cliAutomation = webdriver || headlessUA || commandLineUA || automationMarker;
+    // Shadowrealm requires two distinct signal classes: an automation marker plus a
+    // browser/UA automation flag. This is a high-confidence fingerprint match, not certainty.
+    const shadowRealm = automationMarker && (webdriver || headlessUA || commandLineUA);
     let risk = 0;
     if (webdriver) risk += 55;
     if (headlessUA) risk += 40;
@@ -90,16 +94,29 @@
       commandLineUA: commandLineUA,
       automationMarker: automationMarker,
       cliAutomation: cliAutomation,
+      shadowRealm: shadowRealm,
       markers: flags,
       initialRisk: risk
     };
   }
 
   const initialSignals = inspectAutomation();
-  // Apply the heavy profile only when the browser exposes a CLI/automation fingerprint.
+  // Distinct automation fingerprints receive the shadowrealm profile; ordinary CLI/headless
+  // fingerprints receive the CLI profile; everyone else gets the light standard profile.
   const elevatedChallenge = initialSignals.cliAutomation;
-  const challengeProfile = elevatedChallenge ? 'cli' : 'standard';
-  const profileSettings = elevatedChallenge ? {
+  const shadowRealmChallenge = initialSignals.shadowRealm;
+  const challengeProfile = shadowRealmChallenge ? 'shadowrealm' : (elevatedChallenge ? 'cli' : 'standard');
+  const profileSettings = shadowRealmChallenge ? {
+    chainRounds: 72,
+    difficultyBits: 19,
+    tailThreshold: 2184,
+    memoryMiB: 128,
+    memoryMixRounds: 122880,
+    accessesPerRound: 1024,
+    pbkdf2Iterations: 7200000,
+    modularSteps: 9000000,
+    expectedCandidates: Math.ceil(524288 * (65536 / 2184))
+  } : elevatedChallenge ? {
     chainRounds: 72,
     difficultyBits: 19,
     tailThreshold: 0,
@@ -125,7 +142,7 @@
   const cores = Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 2) - 1));
   const nonce = Array.from(crypto.getRandomValues(new Uint8Array(32)))
     .map(value => value.toString(16).padStart(2, '0')).join('');
-  const workerUrl = new URL('pow-worker.js?v=5', location.href);
+  const workerUrl = new URL('pow-worker.js?v=6', location.href);
   const workers = [];
   const startedAt = performance.now();
   let stageOneFinishedAt = 0;
@@ -136,7 +153,6 @@
   let pupilTargetY = 0;
   let pupilX = 0;
   let pupilY = 0;
-  let lastPointerMove = 0;
   let previousPointer = null;
   let previousDirection = null;
   const inputSignals = {
@@ -175,6 +191,10 @@
   }
 
   function meetsChallengeTarget(bytes) {
+    if (shadowRealmChallenge) {
+      const shadowTail = (bytes[3] << 8) | bytes[4];
+      return hasLeadingZeroBits(bytes, 19) && shadowTail < profileSettings.tailThreshold;
+    }
     if (elevatedChallenge) return hasLeadingZeroBits(bytes, 19);
     const partialTarget = (bytes[2] << 8) | bytes[3];
     return hasLeadingZeroBits(bytes, 16) && partialTarget < profileSettings.tailThreshold;
@@ -235,6 +255,7 @@
       identityEstablished: false,
       signalQuality: signalQuality,
       challengeProfile: challengeProfile,
+      shadowRealmSignalMatch: shadowRealmChallenge,
       challenge: {
         difficultyBits: difficultyBits,
         tailThreshold: profileSettings.tailThreshold,
@@ -273,7 +294,7 @@
   function finish(result) {
     const assessment = makeAssessment();
     const clearance = {
-      version: 5,
+      version: 6,
       profile: challengeProfile,
       proof: result.proof,
       challenge: nonce,
@@ -355,7 +376,6 @@
     const ny = (event.clientY - (rect.top + rect.height / 2)) / (rect.height / 2);
     pupilTargetX = Math.max(-1, Math.min(1, nx)) * 25;
     pupilTargetY = Math.max(-1, Math.min(1, ny)) * 8;
-    lastPointerMove = performance.now();
 
     if (event.isTrusted) {
       inputSignals.trustedPointerMoves++;
@@ -393,25 +413,35 @@
     if (event.isTrusted) inputSignals.trustedScrollEvents++;
   }, { passive: true });
 
-  let nextTwitch = performance.now() + 1800;
-  function animate(now) {
-    if (!document.hidden) {
-      if (now - lastPointerMove > 1800 && now > nextTwitch) {
-        pupilTargetX = (Math.random() - .5) * 3;
-        pupilTargetY = (Math.random() - .5) * 2;
-        nextTwitch = now + 2200 + Math.random() * 2600;
-      }
-      pupilX += (pupilTargetX - pupilX) * .075;
-      pupilY += (pupilTargetY - pupilY) * .075;
-      const tremorX = Math.sin(now * .0031) * .22;
-      const tremorY = Math.cos(now * .0027) * .18;
-      pupil.style.transform = 'translate3d(' +
-        (pupilX + tremorX).toFixed(2) + 'px,' +
-        (pupilY + tremorY).toFixed(2) + 'px,0)';
-    }
-    requestAnimationFrame(animate);
+  // Update the pupil in discrete 10–20 FPS steps. It only moves toward the pointer;
+  // there is no idle random teleport or smooth interpolation.
+  function schedulePupilStep() {
+    const fps = 10 + Math.random() * 10;
+    window.setTimeout(() => {
+      pupilX = Math.max(-25, Math.min(25, Math.round(pupilTargetX)));
+      pupilY = Math.max(-8, Math.min(8, Math.round(pupilTargetY)));
+      pupil.style.transform = 'translate3d(' + pupilX + 'px,' + pupilY + 'px,0)';
+      schedulePupilStep();
+    }, 1000 / fps);
   }
-  requestAnimationFrame(animate);
+  schedulePupilStep();
+
+  // Each random interval has a 43% blink chance. The squint lasts exactly one
+  // painted frame, with the pupil hidden during that frame.
+  function scheduleBlink() {
+    window.setTimeout(() => {
+      if (Math.random() < 0.43) {
+        eye.classList.add('blink');
+        requestAnimationFrame(() => requestAnimationFrame(() => {
+          eye.classList.remove('blink');
+          scheduleBlink();
+        }));
+      } else {
+        scheduleBlink();
+      }
+    }, 2200 + Math.random() * 4200);
+  }
+  scheduleBlink();
 
   async function startChallenge() {
     for (let index = 0; index < cores; index++) {

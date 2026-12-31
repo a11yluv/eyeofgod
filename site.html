@@ -10,8 +10,21 @@
 </head>
 <body>
 <script>
-  if (!sessionStorage.getItem('eyeofgod.clearance')) location.replace('index.html');
+  (() => {
+    const clearance = sessionStorage.getItem('eyeofgod.clearance.v3');
+    if (!clearance) {
+      location.replace('index.html');
+      return;
+    }
+    try {
+      window.eyeOfGodAssessment = JSON.parse(
+        sessionStorage.getItem('eyeofgod.assessment.v1') || 'null'
+      );
+    } catch (_) {
+      window.eyeOfGodAssessment = null;
+    }
+  })();
 </script>
-<!-- Replace the body with the page you want to show after the check. Keep the session guard above. -->
+<!-- Replace the body with the page you want to show after the check. -->
 </body>
 </html>

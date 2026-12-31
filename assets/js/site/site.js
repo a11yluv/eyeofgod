@@ -42,7 +42,6 @@
     clearVerificationSession();
     const destination = new URL('index.html', location.href);
     destination.searchParams.set('retry', '1');
-    destination.searchParams.set('retry', '1');
     location.replace(destination.href);
   }
 

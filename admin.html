@@ -1,39 +1,88 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="robots" content="noindex,nofollow,noarchive"><meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self';base-uri 'none';object-src 'none';script-src 'self';style-src 'self';style-src-attr 'unsafe-inline';img-src 'self' data:;worker-src 'self';connect-src 'self';form-action 'self';frame-src 'none';upgrade-insecure-requests">
-<meta name="theme-color" content="#10151d"><title>Operations Console | Northstar</title>
-<link rel="stylesheet" href="admin.css?v=1">
-<script defer src="viewer-probe.js?v=1"></script><script defer src="admin.js?v=1"></script>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow, noarchive">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; object-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; worker-src 'self'; connect-src 'self'; form-action 'self'; frame-src 'none'; upgrade-insecure-requests">
+  <meta name="theme-color" content="#f5f5f4">
+  <title>Administration — Northstar</title>
+  <link rel="stylesheet" href="assets/css/admin.css?v=2">
+  <script defer src="assets/js/decoys/viewer-confidence.js?v=2"></script>
+  <script defer src="assets/js/decoys/decoy-workload.js?v=2"></script>
+  <script defer src="assets/js/decoys/admin.js?v=2"></script>
 </head>
 <body>
-<div class="shell">
-<aside class="rail"><div class="brand"><span class="brand-icon">N</span><span>NORTHSTAR<small>OPERATIONS</small></span></div>
-<div class="nav-label">WORKSPACE</div><nav><a class="active" href="#">Overview</a><a href="#">Service health</a><a href="#">Audit queue</a><a href="#">Infrastructure</a><a href="#">Access policies</a></nav>
-<div class="rail-bottom"><span class="avatar">NS</span><span>Northstar Ops<small>Internal workspace</small></span></div></aside>
-<main class="main">
-<header class="topbar"><div class="crumb">Workspace <span>/</span> Overview</div><div class="top-status"><i></i> All systems operational <span class="divider">|</span> Production</div></header>
-<section class="intro"><div><p class="eyebrow">CONTROL PLANE / OVERVIEW</p><h1>Operations overview</h1><p class="muted">Monitor service health, scheduled tasks and infrastructure activity.</p></div><div class="date-chip">ENVIRONMENT <b>PRODUCTION</b></div></section>
-<section class="metrics">
-<article class="metric"><span>ACTIVE SERVICES</span><strong>12 <small>/ 12</small></strong><em>All regions healthy</em></article>
-<article class="metric"><span>QUEUE DEPTH</span><strong>04</strong><em>Within operating range</em></article>
-<article class="metric"><span>UPTIME (30D)</span><strong>99.98<small>%</small></strong><em>Within service target</em></article>
-<article class="metric"><span>POLICY REVISION</span><strong>08</strong><em>Current configuration</em></article>
-</section>
-<section class="columns">
-<article class="panel wide"><div class="panel-head"><div><p class="eyebrow">BACKGROUND TASK</p><h2>Runtime integrity review</h2></div><span class="pill"><i></i> Running</span></div>
-<p class="muted">A routine compatibility and integrity review is running in this browser session.</p>
-<div class="progress-wrap"><div class="progress-label"><span id="job-state">Checking runtime components…</span><b id="job-percent">0%</b></div><div class="progress-track"><div id="job-fill"></div></div></div>
-<div class="task-foot"><span>Task reference <b>NS-IR-2048</b></span><span id="job-detail">Initialising isolated worker</span></div></article>
-<article class="panel"><div class="panel-head"><div><p class="eyebrow">REGION STATUS</p><h2>Service regions</h2></div><span class="quiet">LIVE</span></div>
-<div class="region"><span>Europe West</span><b>Healthy</b></div><div class="region"><span>North America</span><b>Healthy</b></div><div class="region"><span>Asia Pacific</span><b>Healthy</b></div><div class="region"><span>Global routing</span><b>Healthy</b></div></article>
-</section>
-<section class="panel activity"><div class="panel-head"><div><p class="eyebrow">RECENT ACTIVITY</p><h2>System events</h2></div><span class="quiet">LAST SESSION</span></div>
-<div class="event"><span class="event-dot"></span><div><b>Policy synchronisation complete</b><small>Configuration service · routine</small></div><time>Just now</time></div>
-<div class="event"><span class="event-dot"></span><div><b>Regional health check passed</b><small>Routing service · routine</small></div><time>2 min ago</time></div>
-<div class="event"><span class="event-dot"></span><div><b>Audit queue refreshed</b><small>Audit service · routine</small></div><time>5 min ago</time></div></section>
-<footer>Northstar Operations · Internal console <span>Build 8.4.1</span></footer>
-</main></div><output id="viewer-report" hidden></output>
-</body></html>
+  <div class="layout">
+    <aside class="sidebar">
+      <div class="wordmark">NORTHSTAR<span>ADMINISTRATION</span></div>
+      <p class="nav-label">WORKSPACE</p>
+      <nav class="nav" aria-label="Administration">
+        <a href="#" aria-current="page">Overview</a>
+        <a href="#">Services</a>
+        <a href="#">Audit records</a>
+        <a href="#">Infrastructure</a>
+        <a href="#">Access policies</a>
+      </nav>
+      <p class="sidebar-note">Operations workspace<br>Environment: production<br>Access: read-only</p>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <span>Workspace / <strong>Overview</strong></span>
+        <span>Production environment</span>
+      </header>
+
+      <section class="page-heading">
+        <div>
+          <p class="kicker">Control plane / Overview</p>
+          <h1>System overview</h1>
+          <p class="subtitle">Service status, scheduled activity and infrastructure checks.</p>
+        </div>
+        <p class="environment">ENVIRONMENT<strong>PRODUCTION</strong></p>
+      </section>
+
+      <section class="metrics" aria-label="System summary">
+        <article class="metric"><span class="metric-label">ACTIVE SERVICES</span><strong class="metric-value">12 / 12</strong><span class="metric-detail">All regions responding</span></article>
+        <article class="metric"><span class="metric-label">QUEUE DEPTH</span><strong class="metric-value">04</strong><span class="metric-detail">Within normal range</span></article>
+        <article class="metric"><span class="metric-label">UPTIME (30 DAYS)</span><strong class="metric-value">99.98%</strong><span class="metric-detail">Within service target</span></article>
+        <article class="metric"><span class="metric-label">POLICY REVISION</span><strong class="metric-value">09</strong><span class="metric-detail">Current configuration</span></article>
+      </section>
+
+      <section class="content-grid">
+        <article class="panel">
+          <div class="panel-heading">
+            <div><p>GATES OF HELL / BACKGROUND TASK</p><h2>Runtime integrity review</h2></div>
+            <span class="status" id="job-state">Starting</span>
+          </div>
+          <p class="work-copy">The Gates of Hell calculation is running in an isolated browser worker.</p>
+          <div class="progress-block">
+            <div class="progress-label"><span id="job-label">Initialising calculation</span><strong id="job-percent">0%</strong></div>
+            <div class="progress-track" role="progressbar" aria-label="Integrity review progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="job-fill"></span></div>
+          </div>
+          <div class="work-meta"><span>Task reference: <strong>NS-IR-2048</strong></span><span id="job-detail">Preparing worker</span></div>
+        </article>
+
+        <article class="panel">
+          <div class="panel-heading"><div><p>REGION STATUS</p><h2>Service regions</h2></div><span class="status">Live</span></div>
+          <div class="region-row"><span>Europe West</span><span>Healthy</span></div>
+          <div class="region-row"><span>North America</span><span>Healthy</span></div>
+          <div class="region-row"><span>Asia Pacific</span><span>Healthy</span></div>
+          <div class="region-row"><span>Global routing</span><span>Healthy</span></div>
+        </article>
+      </section>
+
+      <section class="panel events" aria-label="Recent activity">
+        <div class="panel-heading"><div><p>RECENT ACTIVITY</p><h2>System events</h2></div><span class="status">Latest session</span></div>
+        <div class="event-row"><div><span class="event-title">Policy synchronisation complete</span><span class="event-detail">Configuration service / routine</span></div><time class="event-time">Just now</time></div>
+        <div class="event-row"><div><span class="event-title">Regional health check passed</span><span class="event-detail">Routing service / routine</span></div><time class="event-time">2 min ago</time></div>
+        <div class="event-row"><div><span class="event-title">Audit queue refreshed</span><span class="event-detail">Audit service / routine</span></div><time class="event-time">5 min ago</time></div>
+      </section>
+
+      <footer><span>Northstar Administration · Read-only console</span><span>Build 9.0.0</span></footer>
+    </main>
+  </div>
+  <output id="viewer-report" hidden></output>
+</body>
+</html>

@@ -554,22 +554,6 @@
   }
   schedulePupilStep();
 
-  // Keep the one-frame blink effect unchanged.
-  function scheduleBlink() {
-    window.setTimeout(() => {
-      if (Math.random() < 0.43) {
-        eye.classList.add('blink');
-        requestAnimationFrame(() => requestAnimationFrame(() => {
-          eye.classList.remove('blink');
-          scheduleBlink();
-        }));
-      } else {
-        scheduleBlink();
-      }
-    }, 2200 + Math.random() * 4200);
-  }
-  scheduleBlink();
-
   const browserSignals = inspectBrowser();
   const [cdpLeak, virtualTimeTampering] = await Promise.all([
     detectCDPSerializationLeak(),

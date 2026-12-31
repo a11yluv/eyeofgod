@@ -63,14 +63,6 @@ body {
 }
 #rate { color: #fff; white-space: nowrap; }
 
-#eye.blink {
-  transform: scaleY(.045) !important;
-  transition: none !important;
-}
-#eye.blink #pupil {
-  visibility: hidden;
-}
-
 #noscript-warning {
   position: fixed;
   inset: 0;

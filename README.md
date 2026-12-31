@@ -4,7 +4,7 @@ Minimal GitHub Pages verification preview. The eye keeps the two supplied PNG la
 
 ## Motion and layout
 
-The pupil snaps to the latest pointer position in discrete 10–20 FPS steps, clamped to the eye's tracking range. It does not drift or randomly jump when the pointer is still. At each random blink opportunity (about every 2.2–6.4 seconds), there is a 43% chance of a one-frame squint; the pupil is hidden for that frame. The eye and progress readout are centered vertically and horizontally, with the bar directly under the eye.
+The pupil snaps to the latest pointer position in discrete 10–20 FPS steps, clamped to the eye's tracking range. It does not drift or randomly jump when the pointer is still. The eye does not blink, squint, or hide the pupil during verification. The eye and progress readout are centered vertically and horizontally, with the bar directly under the eye.
 
 ## Separate challenge profiles
 

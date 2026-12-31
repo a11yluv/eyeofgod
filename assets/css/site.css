@@ -145,6 +145,15 @@
       line-height: .99;
     }
 
+    .intro-tagline {
+      margin: -8px 0 16px;
+      color: #737373;
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: .08em;
+      line-height: 1.4;
+    }
+
     .intro-copy {
       max-width: 650px;
       margin-bottom: 25px;

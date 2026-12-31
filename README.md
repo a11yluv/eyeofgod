@@ -1,25 +1,43 @@
 # Eye of God
 
-Eye of God is an experimental browser-verification gate for a static website. The gate combines browser-environment signals with a locally computed proof-of-work challenge. A successful challenge creates a temporary, tab-scoped clearance before the destination introduction is displayed.
+Eye of God (EOG) is an experimental browser-verification gate for static websites. It combines browser-environment signals with a locally computed proof-of-work challenge. A successful challenge creates temporary, tab-scoped clearance before the destination introduction is displayed.
 
-The implementation is intentionally restrained: a minimal monochrome gate, a plain-language project introduction, and two isolated honeypot stages.
+The project is intentionally small and dependency-free at runtime: a minimal monochrome gate, a plain-language project introduction, two isolated honeypot stages, reusable installation utilities and browser diagnostics.
 
-## Components
+## Get it running
+
+**Requirements:** a modern browser. Python 3 is only needed for the simple local preview below. The hosted pages do not need Node.js, npm or a build step.
+
+```sh
+git clone https://github.com/a11yluv/eyeofgod.git
+cd eyeofgod
+python3 -m http.server 8000
+```
+
+Open [http://localhost:8000](http://localhost:8000) in your browser. Use a local HTTP server rather than opening `index.html` as a `file://` URL: the gate uses Web Workers, which require an appropriate origin.
+
+To publish with GitHub Pages, open **Settings → Pages**, choose **Deploy from a branch**, select **main** and **/(root)**, then save. The root HTML entry points and relative asset paths are already arranged for a repository-subpath deployment.
+
+## Project components
 
 | Component | Entry point | Purpose |
 | --- | --- | --- |
-| Verification gate | `index.html` | Runs browser assessment and proof-of-work challenge. |
-| Project introduction | `site.html` | Displays the destination after the session guard succeeds. |
+| Verification gate | `index.html` | Runs browser assessment and proof-of-work. |
+| Project introduction | `site.html` | Shows the destination after the session guard succeeds; includes live diagnostics. |
 | Administration decoy | `admin.html` | Read-only operations-console honeypot with a bounded background workload. |
 | The Bodies | `v2/admin.html` | Unstyled cat-image honeypot with a bounded background workload. |
 | Viewer Confidence | `assets/js/decoys/viewer-confidence.js` | In-memory browser-signal assessment for honeypot pages. |
 | Installation library | `installation/scripts/` | Reusable configuration, token, clearance, integration and validation utilities. |
+| Browser diagnostics | `tests/` | On-page checks for session, browser, document, navigation, security and resources. |
 | Guides | `guides/` | Architecture, installation, configuration, honeypot and security documentation. |
 
 ## Repository layout
 
 ```text
 .
+├── .github/
+│   ├── ISSUE_TEMPLATE/
+│   └── workflows/
 ├── index.html
 ├── site.html
 ├── admin.html
@@ -27,38 +45,25 @@ The implementation is intentionally restrained: a minimal monochrome gate, a pla
 │   └── admin.html
 ├── assets/
 │   ├── images/
-│   │   ├── eye-base.png
-│   │   └── eye-pupil.png
 │   ├── css/
-│   │   ├── index.css
-│   │   ├── site.css
-│   │   └── admin.css
 │   └── js/
 │       ├── gate/
-│       │   ├── index.js
-│       │   └── pow-worker.js
 │       ├── site/
-│       │   └── site.js
 │       ├── decoys/
-│       │   ├── admin.js
-│       │   ├── bodies.js
-│       │   ├── decoy-workload.js
-│       │   └── viewer-confidence.js
 │       └── workers/
-│           └── decoy-worker.js
 ├── installation/
 │   ├── config.json
-│   ├── README.md
 │   └── scripts/
-└── guides/
+├── guides/
+└── tests/
 ```
 
-The root HTML files preserve stable public routes. Supporting stylesheets, images, browser scripts and workers are grouped under `assets/`.
+The root HTML files preserve the public routes. Stylesheets, images, browser scripts and workers are grouped under `assets/`. GitHub issue forms, the pull-request template and automated checks live in `.github/`.
 
 ## Verification sequence
 
 1. The gate inspects browser-environment signals and selects a challenge profile.
-2. One or more Web Workers search for a valid first-stage SHA-256 candidate.
+2. Web Workers search for a valid first-stage SHA-256 candidate.
 3. The main thread independently recomputes the candidate and checks the challenge target.
 4. A follow-on memory, PBKDF2 and modular-arithmetic workload is completed and independently checked.
 5. The gate generates a fresh eight-character Base32 token and stores it with the 64-character proof in `sessionStorage`.
@@ -98,9 +103,7 @@ The worker allows one instance per page, limits working memory to 16 MiB, yields
 
 The 18 scripts in `installation/scripts/` provide reusable building blocks for configuration generation and validation, Base32 tokens, session storage, clearance checks, honeypot integration, worker workloads, CSP generation, crawler rules and installation checks.
 
-The library uses built-in Node.js APIs and has no third-party package dependencies.
-
-From the repository root, the following commands validate the checked-in configuration and library:
+The library uses built-in Node.js APIs and has no third-party package dependencies. From the repository root, run:
 
 ```sh
 node installation/scripts/validate-config.js installation/config.json
@@ -108,19 +111,23 @@ node installation/scripts/self-test.js
 node installation/scripts/verify-installation.js .
 ```
 
-The configuration can be regenerated from the canonical defaults:
+To regenerate the reference configuration from the canonical defaults:
 
 ```sh
 node installation/scripts/create-config.js --force
 ```
 
-The `installation/config.json` file is a structured installation/reference configuration. Hosted pages embed their runtime settings in their own HTML and JavaScript and do not fetch this file at visitor runtime.
+`installation/config.json` is a structured installation/reference configuration. Hosted pages embed their runtime settings in their own HTML and JavaScript and do not fetch this file at visitor runtime.
 
-## GitHub Pages deployment
+## Project checks
 
-The repository is structured for GitHub Pages deployment from the `main` branch and repository root. Relative asset URLs allow the site to be published under a repository subpath.
+GitHub Actions runs the project checks on pushes to `main`, pull requests and manual dispatches. The workflow checks JavaScript syntax, validates the installation configuration, runs the installation-library self-tests and checks that the expected runtime files are present.
 
-The `robots.txt` rules request that compliant crawlers avoid the destination, decoy and worker paths. Robots directives are voluntary and do not provide access control.
+For local maintenance, use Node.js 20 or later and run the three commands in the Installation library section. No `npm install` step is required.
+
+## Documentation and contributing
+
+Start at [the documentation index](guides/README.md). Contributions and local validation steps are described in [CONTRIBUTING.md](CONTRIBUTING.md). Security boundaries and responsible reporting are covered in [SECURITY.md](SECURITY.md) and [the security and privacy guide](guides/security-and-privacy.md).
 
 ## Security and privacy boundaries
 
@@ -131,3 +138,7 @@ Viewer Confidence is a heuristic. The report is held in memory on honeypot pages
 The Bodies loads cat photographs from CATAAS. The image service receives those image requests and can observe their network origin.
 
 For enforced access control, a server-side verifier or trusted reverse proxy is required. The server must validate submitted proof, apply rate limits, keep secrets off the client and issue a signed, expiring session credential.
+
+## License
+
+Released under the [Unlicense](LICENSE).

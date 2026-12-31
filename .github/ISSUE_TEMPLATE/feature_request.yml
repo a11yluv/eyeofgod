@@ -1,0 +1,38 @@
+name: Feature request
+description: Suggest a focused improvement to Eye of God.
+title: "[Feature]: "
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem should this solve?
+      description: Explain the use case or limitation.
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Project area
+      options:
+        - Verification gate
+        - Diagnostics
+        - Installation utilities
+        - Documentation
+        - Honeypot stages
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed improvement
+      description: Describe the change and how it would help.
+    validations:
+      required: true
+  - type: textarea
+    id: tradeoffs
+    attributes:
+      label: Risks or trade-offs
+      description: Consider performance, accessibility, privacy and static-hosting constraints.
+    validations:
+      required: false

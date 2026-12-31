@@ -102,7 +102,39 @@
     }},
 
     { group: 'SECURITY & RUNTIME', tier: 'quick', name: 'Content Security Policy is present', run: () => Boolean(document.querySelector('meta[http-equiv="Content-Security-Policy"]')) },
-    { group: 'SECURITY & RUNTIME', tier: 'quick', name: 'CSP restricts scripts to same origin', run: () => /script-src\s+'self'/.test(document.querySelector('meta[http-equiv="Content-Security-Policy"]')?.content || '') },
+    {
+      group: 'SECURITY & RUNTIME',
+      tier: 'quick',
+      name: 'CSP restricts scripts to same origin',
+      run: () => {
+        const policies = Array.from(document.getElementsByTagName('meta'))
+          .filter(meta => (meta.getAttribute('http-equiv') || '').toLowerCase() === 'content-security-policy');
+        if (!policies.length) return false;
+
+        return policies.every(meta => {
+          const directives = (meta.getAttribute('content') || '')
+            .split(';')
+            .map(part => part.trim())
+            .filter(Boolean)
+            .map(part => part.match(/\S+/g) || [])
+            .filter(parts => parts.length > 0)
+            .map(parts => ({ name: parts.shift().toLowerCase(), sources: parts }));
+
+          const scriptDirective =
+            directives.find(item => item.name === 'script-src-elem') ||
+            directives.find(item => item.name === 'script-src') ||
+            directives.find(item => item.name === 'default-src');
+
+          if (!scriptDirective || !scriptDirective.sources.includes("'self'")) return false;
+
+          return scriptDirective.sources.every(source =>
+            source === "'self'" ||
+            /^'nonce-[^']+'$/i.test(source) ||
+            /^'sha(?:256|384|512)-[A-Za-z0-9+/=]+'$/i.test(source)
+          );
+        });
+      }
+    },
     { group: 'SECURITY & RUNTIME', tier: 'quick', name: 'CSP restricts workers to same origin', run: () => /worker-src\s+'self'/.test(document.querySelector('meta[http-equiv="Content-Security-Policy"]')?.content || '') },
     { group: 'SECURITY & RUNTIME', tier: 'quick', name: 'Browser is currently online', run: () => navigator.onLine === true },
     { group: 'SECURITY & RUNTIME', tier: 'quick', name: 'No uncaught JavaScript errors observed', run: () => signals.javascript === 0 },

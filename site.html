@@ -95,6 +95,7 @@
       image-rendering: pixelated;
       pointer-events: none;
       user-select: none;
+      filter: invert(1);
     }
 
     .brand-name {
@@ -200,6 +201,12 @@
       image-rendering: pixelated;
       pointer-events: none;
       user-select: none;
+      filter: invert(1);
+    }
+
+    .eye-pupil {
+      will-change: transform;
+      transition: transform .09s linear;
     }
 
     .section {
@@ -434,22 +441,22 @@
       *, *::before, *::after { transition-duration: .01ms !important; }
     }
   </style>
-  <script defer src="site.js?v=8"></script>
+  <script defer src="site.js?v=9"></script>
 </head>
 <body>
   <main id="site-content">
     <section id="session-recovery" hidden aria-live="polite" aria-labelledby="session-recovery-title">
       <h1 id="session-recovery-title">Verification session needed</h1>
       <p id="session-recovery-message">Your verification session could not be confirmed.</p>
-      <a href="index.html?eg=8&amp;retry=1" rel="noreferrer">RETURN TO VERIFICATION</a>
+      <a href="index.html?retry=1" rel="noreferrer">RETURN TO VERIFICATION</a>
     </section>
 
     <div class="page-shell">
       <header class="site-header">
         <a class="brand" href="#top" aria-label="Eye of God home">
-          <span class="brand-mark" role="img" aria-label="Eye of God eye mark">
+          <span class="brand-mark eye-mark" data-pupil-range="2" role="img" aria-label="Eye of God eye mark">
             <img src="eye-base.png" alt="" width="43" height="43" draggable="false">
-            <img src="eye-pupil.png" alt="" width="43" height="43" draggable="false">
+            <img class="eye-pupil" src="eye-pupil.png" alt="" width="43" height="43" draggable="false">
           </span>
           <span>
             <span class="brand-name">EYE OF GOD</span>
@@ -470,9 +477,9 @@
           <p class="intro-copy">Eye of God is an experiment in making automated access less convenient, without making the ordinary visit more complicated than it needs to be.</p>
           <a class="text-link" href="#how-it-works">A little about how it works <span aria-hidden="true">↓</span></a>
         </div>
-        <div class="intro-mark" role="img" aria-label="The Eye of God mark">
+        <div class="intro-mark eye-mark" data-pupil-range="9" role="img" aria-label="The Eye of God mark">
           <img src="eye-base.png" alt="" width="176" height="176" draggable="false">
-          <img src="eye-pupil.png" alt="" width="176" height="176" draggable="false">
+          <img class="eye-pupil" src="eye-pupil.png" alt="" width="176" height="176" draggable="false">
         </div>
       </section>
 

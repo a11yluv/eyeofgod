@@ -1,8 +1,8 @@
 (() => {
   'use strict';
 
-  const CLEARANCE_KEY = 'eyeofgod.clearance.v8';
-  const ASSESSMENT_KEY = 'eyeofgod.assessment.v4';
+  const CLEARANCE_KEY = 'eyeofgod.clearance.v9';
+  const ASSESSMENT_KEY = 'eyeofgod.assessment.v5';
   const SESSION_KEYS = [
     CLEARANCE_KEY,
     ASSESSMENT_KEY,
@@ -13,9 +13,11 @@
     'eyeofgod.clearance.v5',
     'eyeofgod.clearance.v6',
     'eyeofgod.clearance.v7',
+    'eyeofgod.clearance.v8',
     'eyeofgod.assessment.v1',
     'eyeofgod.assessment.v2',
-    'eyeofgod.assessment.v3'
+    'eyeofgod.assessment.v3',
+    'eyeofgod.assessment.v4'
   ];
 
   function clearVerificationSession() {
@@ -39,7 +41,7 @@
   function resetVerification() {
     clearVerificationSession();
     const destination = new URL('index.html', location.href);
-    destination.searchParams.set('eg', '8');
+    destination.searchParams.set('retry', '1');
     destination.searchParams.set('retry', '1');
     location.replace(destination.href);
   }
@@ -53,9 +55,15 @@
     return;
   }
 
-  if (!clearance || clearance.version !== 8 ||
+  const urlToken = new URL(location.href).searchParams.get('eg') || '';
+  const validToken = typeof clearance?.token === 'string' &&
+    /^[A-HJ-NP-Z2-9]{8}$/.test(clearance.token) &&
+    urlToken === clearance.token;
+
+  if (!clearance || clearance.version !== 9 ||
       typeof clearance.proof !== 'string' ||
-      !/^[a-f0-9]{64}$/i.test(clearance.proof)) {
+      !/^[a-f0-9]{64}$/i.test(clearance.proof) ||
+      !validToken) {
     // Never redirect automatically on a failed guard check: that can create
     // an index.html <-> site.html loop when cached pages disagree.
     clearVerificationSession();
@@ -72,6 +80,31 @@
   })();
   window.eyeOfGodResetVerification = resetVerification;
   document.documentElement.classList.add('eyeofgod-verified');
+
+  // Make the layered eye marks follow the visitor's pointer.
+  const eyeMarks = document.querySelectorAll('.eye-mark');
+  function resetEyeMarks() {
+    eyeMarks.forEach(mark => {
+      const pupil = mark.querySelector('.eye-pupil');
+      if (pupil) pupil.style.transform = 'translate3d(0,0,0)';
+    });
+  }
+  if (eyeMarks.length) {
+    window.addEventListener('pointermove', event => {
+      eyeMarks.forEach(mark => {
+        const pupil = mark.querySelector('.eye-pupil');
+        if (!pupil) return;
+        const rect = mark.getBoundingClientRect();
+        const x = (event.clientX - (rect.left + rect.width / 2)) / Math.max(1, rect.width / 2);
+        const y = (event.clientY - (rect.top + rect.height / 2)) / Math.max(1, rect.height / 2);
+        const range = Number(mark.dataset.pupilRange) || 4;
+        const offsetX = Math.round(Math.max(-1, Math.min(1, x)) * range);
+        const offsetY = Math.round(Math.max(-1, Math.min(1, y)) * range * 0.34);
+        pupil.style.transform = 'translate3d(' + offsetX + 'px,' + offsetY + 'px,0)';
+      });
+    }, { passive: true });
+    window.addEventListener('blur', resetEyeMarks);
+  }
 
   const resetButton = document.getElementById('reset-verification');
   if (resetButton) {

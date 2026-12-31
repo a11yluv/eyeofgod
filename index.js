@@ -1,10 +1,10 @@
 (async () => {
   'use strict';
 
-  const CLEARANCE_KEY = 'eyeofgod.clearance.v8';
-  const ASSESSMENT_KEY = 'eyeofgod.assessment.v4';
+  const CLEARANCE_KEY = 'eyeofgod.clearance.v9';
+  const ASSESSMENT_KEY = 'eyeofgod.assessment.v5';
   const DECOY_KEY = 'eyeofgod.admin-decoy.v1';
-  const SALT = 'eyeofgod-pages-preview-v8';
+  const SALT = 'eyeofgod-pages-preview-v9';
   const gate = document.getElementById('gate');
   const bar = document.getElementById('bar');
   const progress = document.getElementById('progress');
@@ -47,16 +47,26 @@
       'eyeofgod.clearance.v5',
       'eyeofgod.clearance.v6',
       'eyeofgod.clearance.v7',
+      'eyeofgod.clearance.v8',
       'eyeofgod.assessment.v1',
       'eyeofgod.assessment.v2',
-      'eyeofgod.assessment.v3'
+      'eyeofgod.assessment.v3',
+      'eyeofgod.assessment.v4'
     ].forEach(key => sessionStorage.removeItem(key));
   }
 
-  function enterSite() {
+  const TOKEN_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  const TOKEN_PATTERN = /^[A-HJ-NP-Z2-9]{8}$/;
+
+  function createSessionToken() {
+    const random = crypto.getRandomValues(new Uint8Array(8));
+    return Array.from(random, value => TOKEN_ALPHABET[value & 31]).join('');
+  }
+
+  function enterSite(token) {
     const destination = new URL('site.html', location.href);
-    // A versioned document URL bypasses stale cached site.html responses.
-    destination.searchParams.set('eg', '8');
+    // The per-verification token also gives the destination a fresh document URL.
+    destination.searchParams.set('eg', token);
     location.replace(destination.href);
   }
 
@@ -66,7 +76,7 @@
     window.__eyeOfGodAdminDecoyHit = adminDecoyHit;
     clearLegacySessions();
 
-    // Recovery links deliberately invalidate any stale v8 token before retrying.
+    // Recovery links deliberately invalidate any stale clearance before retrying.
     const retryRequested = new URL(location.href).searchParams.get('retry') === '1';
     if (retryRequested) {
       sessionStorage.removeItem(CLEARANCE_KEY);
@@ -74,9 +84,10 @@
     }
 
     const saved = readJson(CLEARANCE_KEY);
-    if (saved && saved.version === 8 && typeof saved.proof === 'string' &&
-        /^[a-f0-9]{64}$/i.test(saved.proof) && !adminDecoyHit) {
-      enterSite();
+    if (saved && saved.version === 9 && typeof saved.proof === 'string' &&
+        /^[a-f0-9]{64}$/i.test(saved.proof) && typeof saved.token === 'string' &&
+        TOKEN_PATTERN.test(saved.token) && !adminDecoyHit) {
+      enterSite(saved.token);
       return;
     }
     if (adminDecoyHit) {
@@ -233,7 +244,7 @@
   const cores = Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 2) - 1));
   const nonce = Array.from(crypto.getRandomValues(new Uint8Array(32)))
     .map(value => value.toString(16).padStart(2, '0')).join('');
-  const workerUrl = new URL('pow-worker.js?v=8', location.href);
+  const workerUrl = new URL('pow-worker.js?v=9', location.href);
   let classificationReady = false;
   let currentBrowserSignals = null;
   let activeRun = 0;
@@ -291,7 +302,7 @@
     const risk = challengeProfile === 'shadowrealm' ? 100 :
       (challengeProfile === 'cli' ? 70 : 0);
     return {
-      version: 4,
+      version: 5,
       kind: 'client-side-automation-risk-heuristic',
       automationRisk: risk,
       scoreMeaning: 'heuristic score, not a human probability or identity result',
@@ -326,8 +337,10 @@
 
   function finish(result, browserSignals) {
     const assessment = makeAssessment(browserSignals);
+    const token = createSessionToken();
     const clearance = {
-      version: 8,
+      version: 9,
+      token: token,
       profile: challengeProfile,
       proof: result.proof,
       challenge: nonce,
@@ -349,7 +362,7 @@
     }
 
     setProgress(100);
-    enterSite();
+    enterSite(token);
   }
 
   function stopCurrentWork() {

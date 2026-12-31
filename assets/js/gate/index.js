@@ -244,7 +244,7 @@
   const cores = Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 2) - 1));
   const nonce = Array.from(crypto.getRandomValues(new Uint8Array(32)))
     .map(value => value.toString(16).padStart(2, '0')).join('');
-  const workerUrl = new URL('assets/js/workers/pow-worker.js?v=9', location.href);
+  const workerUrl = new URL('assets/js/gate/pow-worker.js?v=10', location.href);
   let classificationReady = false;
   let currentBrowserSignals = null;
   let activeRun = 0;

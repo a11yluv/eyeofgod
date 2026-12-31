@@ -1,36 +1,51 @@
 # Architecture
 
-## Request flow
+## Main request flow
 
 ```text
 index.html
   └─ assets/js/gate/index.js
-       ├─ browser signal inspection
-       ├─ challenge profile selection
+       ├─ browser-signal inspection
+       ├─ challenge-profile selection
        ├─ assets/js/gate/pow-worker.js
-       └─ independent proof checks
+       └─ independent proof verification
             └─ site.html?eg=<8-character Base32 token>
                  └─ assets/js/site/site.js
-                      └─ version, proof and token validation
+                      └─ clearance-version, proof and token validation
 ```
 
-The destination remains a separate page. The session guard runs before the introduction is shown. An invalid session reveals the recovery panel and offers a return to the gate instead of creating a redirect loop.
+The gate runs the proof-of-work process in dedicated Web Workers. The main thread independently verifies the results before creating the session clearance.
+
+The destination remains a separate page. Its session guard executes before the introduction is revealed. Invalid or missing clearances reveal a recovery panel and return link rather than triggering an automatic redirect cycle.
 
 ## Honeypot flow
 
 ```text
 admin.html ─┐
-            ├─ viewer-confidence.js (local assessment)
-v2/admin.html┘
-            └─ decoy-workload.js
-                 └─ assets/js/workers/decoy-worker.js
-                      ├─ chained SHA-256
-                      ├─ bounded memory mixing
-                      └─ modular arithmetic
+            ├─ assets/js/decoys/viewer-confidence.js
+v2/admin.html┘        └─ in-memory browser assessment
+                      └─ assets/js/decoys/decoy-workload.js
+                           └─ assets/js/workers/decoy-worker.js
+                                ├─ chained SHA-256
+                                ├─ bounded memory mixing
+                                └─ modular arithmetic
 ```
 
-The decoys set a same-tab session marker. When that tab returns to the gate, the marker selects the existing stronger challenge path. Visiting a decoy never grants destination clearance.
+Each honeypot records a same-tab session marker. A subsequent visit to the gate in that tab can use the marker as a stronger challenge signal. Honeypot pages do not grant destination clearance.
+
+## Runtime configuration
+
+The hosted pages embed their runtime paths, challenge settings and workload budgets in their own HTML and JavaScript. The JSON file under `installation/` is a structured installation/reference configuration and is not loaded by the public pages.
 
 ## Asset organisation
 
-Root HTML paths are retained for stable GitHub Pages routes. All implementation assets are under `assets/`: CSS, images, page scripts and workers. The installation library and end-user documentation are separate from the hosted runtime.
+Root HTML paths provide stable GitHub Pages routes. Supporting files are grouped under `assets/`:
+
+- `assets/images/` contains the layered eye artwork.
+- `assets/css/` contains gate, destination and decoy stylesheets.
+- `assets/js/gate/` contains the verification controller and proof worker.
+- `assets/js/site/` contains the destination session guard.
+- `assets/js/decoys/` contains honeypot controllers, Viewer Confidence and the shared workload client.
+- `assets/js/workers/` contains the decoy calculation worker.
+
+The installer utilities and technical guides are maintained separately from the hosted runtime.

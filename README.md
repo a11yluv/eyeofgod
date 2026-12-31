@@ -1,18 +1,20 @@
 # Eye of God
 
-Eye of God is an experimental browser gate for a static website. It combines browser-side automation signals with a proof-of-work challenge, then grants a temporary tab-scoped clearance before showing the introduction page.
+Eye of God is an experimental browser-verification gate for a static website. The gate combines browser-environment signals with a locally computed proof-of-work challenge. A successful challenge creates a temporary, tab-scoped clearance before the destination introduction is displayed.
 
-The project is deliberately modest in appearance: the gate is minimal, the introduction is monochrome, and the two honeypot stages are kept separate from the real destination.
+The implementation is intentionally restrained: a minimal monochrome gate, a plain-language project introduction, and two isolated honeypot stages.
 
-## What is in the project
+## Components
 
-- **Gate** — `index.html` and `assets/js/gate/index.js`. Assesses browser signals and runs the selected proof-of-work profile in a Web Worker.
-- **Destination** — `site.html`, `assets/css/site.css` and `assets/js/site/site.js`. Displays the project introduction only when the session guard accepts the current clearance.
-- **Administration decoy** — `admin.html`. A restrained operations-console page. It starts a bounded background workload.
-- **The Bodies** — `v2/admin.html`. A deliberately unstyled page containing three centered cat photographs. Its script also starts the bounded background workload.
-- **Viewer Confidence** — `assets/js/decoys/viewer-confidence.js`. Runs on honeypot pages only and makes a temporary in-memory browser assessment.
-- **Installation library** — `installation/scripts/`. Eighteen reusable JavaScript utilities for configuration, tokens, clearance handling, honeypots, worker workloads, CSP and installation checks.
-- **Guides** — `guides/`. Project architecture, installation, configuration, honeypot and security documentation.
+| Component | Entry point | Purpose |
+| --- | --- | --- |
+| Verification gate | `index.html` | Runs browser assessment and proof-of-work challenge. |
+| Project introduction | `site.html` | Displays the destination after the session guard succeeds. |
+| Administration decoy | `admin.html` | Read-only operations-console honeypot with a bounded background workload. |
+| The Bodies | `v2/admin.html` | Unstyled cat-image honeypot with a bounded background workload. |
+| Viewer Confidence | `assets/js/decoys/viewer-confidence.js` | In-memory browser-signal assessment for honeypot pages. |
+| Installation library | `installation/scripts/` | Reusable configuration, token, clearance, integration and validation utilities. |
+| Guides | `guides/` | Architecture, installation, configuration, honeypot and security documentation. |
 
 ## Repository layout
 
@@ -46,61 +48,86 @@ The project is deliberately modest in appearance: the gate is minimal, the intro
 │           └── decoy-worker.js
 ├── installation/
 │   ├── config.json
+│   ├── README.md
 │   └── scripts/
 └── guides/
 ```
 
-The root HTML routes are retained so existing entry points and decoy links continue to work. Styles, images, page scripts and workers are stored under `assets/`.
+The root HTML files preserve stable public routes. Supporting stylesheets, images, browser scripts and workers are grouped under `assets/`.
 
-## Verification flow
+## Verification sequence
 
-1. The gate inspects its browser environment and selects a challenge profile.
-2. A worker searches for a valid first-stage SHA-256 candidate.
-3. The main thread independently verifies that candidate and the final proof result.
-4. On success, the gate creates a fresh eight-character Base32 token and stores it with the full 64-character proof in `sessionStorage`.
-5. The browser is sent to `site.html?eg=XXXXXXXX`.
-6. The destination checks the protocol version, proof shape, token alphabet and equality between the URL token and stored token.
+1. The gate inspects browser-environment signals and selects a challenge profile.
+2. One or more Web Workers search for a valid first-stage SHA-256 candidate.
+3. The main thread independently recomputes the candidate and checks the challenge target.
+4. A follow-on memory, PBKDF2 and modular-arithmetic workload is completed and independently checked.
+5. The gate generates a fresh eight-character Base32 token and stores it with the 64-character proof in `sessionStorage`.
+6. The browser navigates to `site.html?eg=XXXXXXXX`.
+7. The destination checks the clearance protocol version, proof format, token alphabet and equality between the URL token and stored token.
 
-The Base32 alphabet is `ABCDEFGHJKLMNPQRSTUVWXYZ23456789`. Eight characters provide 40 bits of random token space. The token is a per-verification tab/session identifier; it is not a user account or a server-issued authentication credential.
+The token alphabet is `ABCDEFGHJKLMNPQRSTUVWXYZ23456789`. Eight Base32 characters provide 40 bits of random token space. This is a tab-scoped session identifier, not an account identity or a server-issued authentication credential.
 
-## Honeypot workload limits
+## Challenge profiles
 
-The two decoys use the shared **Gates of Hell** worker client and a dedicated Web Worker. The worker performs chained SHA-256 hashing, memory mixing and modular squaring while periodically yielding to the event loop.
+### Standard
 
-| Stage | Normal budget | Maximum budget |
+The standard profile uses a 40-round chained SHA-256 search, a 16-bit leading-zero condition with a tail threshold of 60,000, an 80 MiB memory array, 2,500 memory-mixing rounds, 150,000 PBKDF2-HMAC-SHA-512 iterations and 180,000 modular squarings.
+
+### CLI
+
+The CLI profile uses 72 chained SHA-256 rounds and a 19-bit leading-zero condition. Its follow-on workload uses 128 MiB of memory, 4,096 memory-mixing rounds, 240,000 PBKDF2 iterations and 300,000 modular squarings.
+
+### Shadowrealm
+
+The Shadowrealm profile is selected by stronger automation/debugging indicators. It uses 72 chained SHA-256 rounds, a 19-bit leading-zero condition and a tail threshold of 2,184, followed by 128 MiB of memory, 122,880 memory-mixing rounds, 7,200,000 PBKDF2 iterations and 9,000,000 modular squarings.
+
+These profiles are client-side friction mechanisms. Their duration varies with hardware, browser implementation and available resources.
+
+## Honeypot workloads
+
+The Administration and The Bodies stages share a dedicated Web Worker that performs chained SHA-256 hashing, bounded memory mixing and modular squaring.
+
+| Stage | Default workload budget | Maximum workload budget |
 | --- | ---: | ---: |
-| Administration | 10 seconds | 30 seconds when Viewer Confidence reaches 100 |
+| Administration | 10 seconds | 30 seconds at Viewer Confidence score 100 |
 | The Bodies | 30 seconds | 30 seconds |
 
-The worker is limited to one instance per page, at most 30 seconds, and at most 16 MiB of working memory. It is terminated when the page is left. This is a finite browser workload, not an infinite loop or a browser-freezing mechanism. Actual completed calculations depend on the visitor's hardware and browser.
+The worker allows one instance per page, limits working memory to 16 MiB, yields to the event loop and stops when the page is left. The workload is finite; it does not attempt to freeze the browser or run indefinitely. A time budget does not guarantee a fixed number of calculations.
 
 ## Installation library
 
-The scripts in `installation/scripts/` are reusable building blocks. Some are Node.js utilities (configuration creation, validation, installation checks); others are browser or Worker modules (session storage, hidden links, Viewer Confidence and decoy workload). They have no third-party package dependencies.
+The 18 scripts in `installation/scripts/` provide reusable building blocks for configuration generation and validation, Base32 tokens, session storage, clearance checks, honeypot integration, worker workloads, CSP generation, crawler rules and installation checks.
 
-Generate or validate the installation configuration from the repository root:
+The library uses built-in Node.js APIs and has no third-party package dependencies.
+
+From the repository root, the following commands validate the checked-in configuration and library:
 
 ```sh
-node installation/scripts/create-config.js --force
 node installation/scripts/validate-config.js installation/config.json
 node installation/scripts/self-test.js
 node installation/scripts/verify-installation.js .
 ```
 
-The configuration file describes the default protocol, gate profiles, stages, honeypot budgets and restrictions. The hosted pages intentionally keep their runtime settings embedded in their own HTML and JavaScript; they do not fetch `installation/config.json` at visitor runtime.
+The configuration can be regenerated from the canonical defaults:
 
-See [the installation library guide](installation/README.md) and [the guides directory](guides/).
+```sh
+node installation/scripts/create-config.js --force
+```
 
-## Publishing with GitHub Pages
+The `installation/config.json` file is a structured installation/reference configuration. Hosted pages embed their runtime settings in their own HTML and JavaScript and do not fetch this file at visitor runtime.
 
-In the repository's GitHub settings, enable **Pages → Deploy from a branch**, choose `main`, and select the repository root. Relative asset paths are used so the project also works when published under a repository subpath.
+## GitHub Pages deployment
 
-The honeypot paths are disallowed in `robots.txt` as a crawler hint. This is not access control; crawlers can ignore it.
+The repository is structured for GitHub Pages deployment from the `main` branch and repository root. Relative asset URLs allow the site to be published under a repository subpath.
+
+The `robots.txt` rules request that compliant crawlers avoid the destination, decoy and worker paths. Robots directives are voluntary and do not provide access control.
 
 ## Security and privacy boundaries
 
-Eye of God currently runs as a static GitHub Pages project. All page code and assets are public. A visitor can inspect or modify client-side JavaScript and browser storage, request the destination directly, or bypass the gate. The browser-held token and proof are not validated by a server.
+The current deployment is a static GitHub Pages site. HTML, CSS, JavaScript, workers and images are public resources. Client-side JavaScript and browser storage can be modified, and the destination can be requested directly. The proof and token are not validated by a server.
 
-Viewer Confidence is a heuristic. It does not inspect `navigator.webdriver`, does not transmit the profile, and does not store the report persistently. The decoys do not collect credentials or issue clearance. The Bodies page requests its photographs from CATAAS, which means that third-party image service receives those image requests.
+Viewer Confidence is a heuristic. The report is held in memory on honeypot pages only; it is not transmitted or persisted. The Viewer Confidence implementation does not inspect `navigator.webdriver`. Honeypot pages do not request credentials or issue clearance.
 
-For real access control, put verification behind a server or trusted reverse proxy. The server must validate the proof, enforce rate limits, keep secrets off the client and issue a signed, expiring session credential.
+The Bodies loads cat photographs from CATAAS. The image service receives those image requests and can observe their network origin.
+
+For enforced access control, a server-side verifier or trusted reverse proxy is required. The server must validate submitted proof, apply rate limits, keep secrets off the client and issue a signed, expiring session credential.

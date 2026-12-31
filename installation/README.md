@@ -1,45 +1,56 @@
 # Eye of God installation library
 
-This folder contains **18 standalone JavaScript utilities**. It has no npm dependencies and is divided between Node.js installation helpers and browser/Worker modules.
+The installation library contains **18 JavaScript utilities** with no third-party package dependencies. It combines Node.js configuration and validation tools with browser and Web Worker integration modules.
 
-## Configuration and protocol
+## Configuration and protocol utilities
 
-- `config-defaults.js` — canonical default EOG configuration.
-- `create-config.js` — writes `installation/config.json` from the defaults.
-- `validate-config.js` — validates protocol versions, token settings, workload caps and restrictions.
-- `generate-token.js` — generates an eight-character Base32 token using Node's cryptographic random source.
-- `validate-token.js` — checks the Base32 token format.
-- `session-store.js` — safe wrapper around browser session storage.
-- `clearance-guard.js` — verifies version, proof format and URL/session token equality.
-- `clearance-issue.js` — creates a clearance object after a proof has been independently verified.
+| Script | Function |
+| --- | --- |
+| `config-defaults.js` | Canonical default EOG configuration. |
+| `create-config.js` | Generates `installation/config.json` from the defaults. |
+| `validate-config.js` | Validates protocol versions, token format, workload caps and restrictions. |
+| `generate-token.js` | Generates an eight-character Base32 token using Node's cryptographic random source. |
+| `validate-token.js` | Validates the Base32 token format. |
+| `session-store.js` | Provides guarded browser session-storage operations. |
+| `clearance-guard.js` | Checks clearance version, proof format and URL/session token equality. |
+| `clearance-issue.js` | Creates a clearance object after proof verification. |
 
-## Page integration
+## Page and honeypot integration
 
-- `mount-honeypot-links.js` — adds visually hidden links for configured honeypot routes.
-- `render-honeypot.js` — writes a minimal admin or Bodies page starter.
-- `decoy-workload.js` — starts and manages a bounded decoy Worker.
-- `decoy-worker.js` — Worker implementation for hashing, memory mixing and modular arithmetic.
-- `viewer-confidence.js` — browser-side capability and automation-signal probe; it does not read `navigator.webdriver`.
+| Script | Function |
+| --- | --- |
+| `mount-honeypot-links.js` | Adds visually hidden links for configured honeypot routes. |
+| `render-honeypot.js` | Writes an Administration or The Bodies page starter. |
+| `decoy-workload.js` | Starts and manages a bounded decoy Worker. |
+| `decoy-worker.js` | Performs chained hashing, memory mixing and modular arithmetic. |
+| `viewer-confidence.js` | Collects browser capability and automation-signal clues without inspecting `navigator.webdriver`. |
 
-## Publishing and maintenance
+## Publishing and maintenance utilities
 
-- `robots-builder.js` — adds disallow rules without duplicating existing ones.
-- `csp-builder.js` — builds a baseline Content Security Policy with optional font and cat-image sources.
-- `install-layout.js` — creates the recommended directory tree in another project.
-- `verify-installation.js` — checks for the expected runtime files and validates the configuration.
-- `self-test.js` — runs basic tests for tokens, clearances, configuration, robots and CSP helpers.
+| Script | Function |
+| --- | --- |
+| `robots-builder.js` | Adds crawler disallow rules without duplicating existing entries. |
+| `csp-builder.js` | Builds a baseline Content Security Policy with optional font and cat-image sources. |
+| `install-layout.js` | Creates the recommended directory structure. |
+| `verify-installation.js` | Checks expected runtime files and validates the installation configuration. |
+| `self-test.js` | Runs tests for tokens, clearances, configuration, robots and CSP helpers. |
 
 ## Commands
 
 Run from the repository root:
 
 ```sh
-node installation/scripts/create-config.js --force
 node installation/scripts/validate-config.js installation/config.json
 node installation/scripts/self-test.js
 node installation/scripts/verify-installation.js .
 ```
 
-The scripts are building blocks, not an automatic deployment system. Review generated pages and policies before publishing them.
+Configuration generation:
 
-The live GitHub Pages implementation keeps its runtime configuration inside its page scripts. It does not load this directory's `config.json` at visitor runtime.
+```sh
+node installation/scripts/create-config.js --force
+```
+
+The library scripts are integration utilities, not a complete deployment pipeline. Generated documents, CSP policies and route configuration require review before publication.
+
+The hosted GitHub Pages implementation embeds its runtime settings in the relevant page scripts. It does not load `installation/config.json` at visitor runtime.

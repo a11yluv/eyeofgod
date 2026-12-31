@@ -1,27 +1,29 @@
 # Security and privacy
 
-## What the static site can do
+## Static-site capabilities
 
-Eye of God can run browser-side checks, compute proof-of-work locally, maintain a same-tab session marker and show a destination page after a client-side check.
+The current GitHub Pages implementation can run browser-side checks, compute proof-of-work locally, maintain a tab-scoped session marker and display a destination page after a client-side verification sequence.
 
-## What it cannot enforce
+## Static-site limitations
 
-GitHub Pages serves static files. It does not provide a request-time server process to validate the proof, read visitor request logs, keep secrets, or issue secure cookies. All HTML, CSS, JavaScript, workers and images are public. A visitor can alter JavaScript or browser storage, or request `site.html` directly.
+GitHub Pages serves static files. It does not provide a request-time server process for proof validation, private server-side state, visitor request logging, rate limiting or secure cookie issuance. HTML, CSS, JavaScript, Workers and images are public resources.
 
-The eight-character Base32 token is a 40-bit random session identifier bound to the current browser tab's stored clearance. It is not a server-side identity and must not be treated as an authentication secret.
+Client-side JavaScript and browser storage can be modified, and the destination URL can be requested directly. The eight-character Base32 token is a 40-bit random session identifier associated with the stored tab clearance; it is not a server-side identity or an authentication secret.
 
-## Viewer Confidence
+## Viewer Confidence data
 
-Viewer Confidence runs only on honeypot pages. It records browser and capability clues in memory for the current page. It intentionally does not inspect `navigator.webdriver`, and it does not send or persist the profile. Its score is a heuristic, not proof that a visitor is automated.
+Viewer Confidence runs on honeypot pages only. The current implementation keeps the assessment in memory for the page lifetime. It does not transmit the profile, persist the report or inspect `navigator.webdriver`.
 
-## Third-party cat images
+The score is a heuristic based on browser signals. It is not proof of automation, human identity or intent. Missing APIs and privacy-oriented browser configurations should not be treated as conclusive evidence.
 
-The Bodies page requests image files from CATAAS. That service receives the image requests and can observe their network origin. No credentials are requested by the decoy.
+## Third-party image requests
 
-## Crawler rules
+The Bodies stage requests cat photographs from CATAAS. The external image service receives those image requests and can observe their network origin. No credentials are requested by the honeypot.
 
-The `robots.txt` file asks compliant crawlers not to visit the destination, worker files and honeypot paths. Robots rules are voluntary and are not access control.
+## Crawler conventions
 
-## Production protection
+The `robots.txt` file asks compliant crawlers to avoid the destination, honeypot and worker paths. Robots rules are voluntary and do not enforce authorization.
 
-For meaningful access control, place the gate behind a server or trusted reverse proxy. Independently validate the proof, enforce rate limits, keep secrets on the server, and issue a signed, expiring, HttpOnly session credential. Restrict direct access to the origin where possible.
+## Production access control
+
+Protection of private content requires a server-side verifier or trusted reverse proxy. The server must independently validate proof submissions, apply rate limits, keep secrets off the client, issue signed expiring HttpOnly credentials and prevent direct access to the origin where possible.

@@ -1,37 +1,53 @@
-# Installation
+# Installation and deployment
 
-## Publish the project
+## GitHub Pages
 
-1. Open the repository settings on GitHub.
-2. Open **Pages**.
-3. Choose **Deploy from a branch**.
-4. Select `main` and `/(root)`.
-5. Save and wait for GitHub Pages to publish the branch.
+The repository is structured for deployment through GitHub Pages from the `main` branch and repository root.
 
-The HTML entry points remain at the repository root. All supporting assets are referenced with relative paths, so publishing under a repository subpath is supported.
+The publishing configuration is:
 
-## Check the installation library
+- Source: **Deploy from a branch**
+- Branch: `main`
+- Folder: `/(root)`
 
-The library uses built-in Node.js modules only. From the repository root:
+The root HTML entry points remain in place. Supporting assets use relative paths and are organised under `assets/`, allowing the project to be published at a repository subpath.
+
+## Installation-library requirements
+
+The installation utilities use built-in Node.js modules and require no third-party packages. Commands are executed from the repository root.
+
+Validate the checked-in configuration:
 
 ```sh
 node installation/scripts/validate-config.js installation/config.json
+```
+
+Run the library self-tests:
+
+```sh
 node installation/scripts/self-test.js
+```
+
+Check the expected runtime files and configuration:
+
+```sh
 node installation/scripts/verify-installation.js .
 ```
 
-To regenerate the configuration file from the defaults:
+Regenerate the configuration from the canonical defaults:
 
 ```sh
 node installation/scripts/create-config.js --force
 ```
 
-To create the standard directory tree in another project folder:
+Generate the standard directory layout in another project directory:
 
 ```sh
 node installation/scripts/install-layout.js ./my-site
 ```
 
-## Runtime versus installer configuration
+## Runtime and installer configuration
 
-`installation/config.json` is an editable installer/reference configuration. The hosted pages do not fetch it. This is intentional: a static page cannot write files or generate server-side configuration at request time. Runtime budgets and paths are embedded in the relevant page scripts so each stage works independently.
+`installation/config.json` is an editable installer/reference configuration. Hosted pages do not fetch it. Runtime paths, challenge parameters and workload budgets are embedded in the relevant page scripts so the public pages can operate independently on static hosting.
+
+The installation scripts are reusable building blocks rather than an automatic deployment pipeline. Generated pages and policies require review before publication.

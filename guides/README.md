@@ -1,7 +1,13 @@
-# Project guides
+# Documentation index
 
-- [Architecture](architecture.md) — request flow, page roles and asset layout.
-- [Installation](installation.md) — GitHub Pages publishing and installer commands.
-- [Configuration](configuration.md) — the generated EOG configuration reference.
-- [Honeypots](honeypots.md) — Administration and The Bodies stages.
-- [Security and privacy](security-and-privacy.md) — what the static deployment can and cannot enforce.
+The project documentation is organised by implementation area.
+
+| Document | Coverage |
+| --- | --- |
+| [Architecture](architecture.md) | Page flow, verification sequence, runtime components and repository layout. |
+| [Installation](installation.md) | GitHub Pages deployment and installation-library commands. |
+| [Configuration](configuration.md) | Configuration schema, defaults and runtime separation. |
+| [Honeypot stages](honeypots.md) | Administration, The Bodies, Viewer Confidence and bounded workload details. |
+| [Security and privacy](security-and-privacy.md) | Threat boundaries, data handling and production deployment considerations. |
+
+The repository-level [README](../README.md) provides the project overview and quick reference.

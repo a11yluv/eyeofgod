@@ -8,7 +8,7 @@ const required = [
   'index.html', 'verified.html', 'site.html', 'protected-content.html', 'config.json', 'robots.txt',
   'admin.html', 'v2/admin.html', 'assets/css/index.css', 'assets/css/site.css', 'assets/css/admin.css',
   'assets/css/verified.css', 'assets/images/eye-base.png', 'assets/images/eye-pupil.png',
-  'assets/js/gate/index.js', 'assets/js/gate/pow-worker.js', 'assets/js/site/site.js', 'assets/js/site/verified.js',
+  'assets/js/shared/config.js', 'assets/js/gate/index.js', 'assets/js/gate/pow-worker.js', 'assets/js/site/site.js', 'assets/js/site/verified.js',
   'assets/js/decoys/admin.js', 'assets/js/decoys/bodies.js', 'assets/js/decoys/decoy-workload.js',
   'assets/js/decoys/viewer-confidence.js', 'assets/js/workers/decoy-worker.js',
   'creator/diagnostics.html', 'creator/diagnostics.js', 'creator/diagnostics.css',

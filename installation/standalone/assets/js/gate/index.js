@@ -1,9 +1,10 @@
 (async () => {
   'use strict';
 
-  const CONFIG_RESPONSE = await fetch(new URL('config.json', document.baseURI), { cache: 'no-store', credentials: 'same-origin' });
-  if (!CONFIG_RESPONSE.ok) throw new Error('Could not load config.json (' + CONFIG_RESPONSE.status + ').');
-  const CONFIG = await CONFIG_RESPONSE.json();
+  const CONFIG = await (window.EOGConfigReady || fetch(new URL('config.json', document.baseURI), { cache: 'no-store', credentials: 'same-origin' }).then(response => {
+    if (!response.ok) throw new Error('Could not load config.json (' + response.status + ').');
+    return response.json();
+  }));
   if (CONFIG.schemaVersion !== 1 || !CONFIG.gate || !CONFIG.gate.profiles) throw new Error('Invalid Eye of God config.json.');
 
   const canaries = document.getElementById('crawler-canaries');

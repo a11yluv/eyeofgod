@@ -4,9 +4,10 @@
   const copy = document.getElementById('status-copy');
   const continueLink = document.getElementById('continue-link');
   try {
-    const response = await fetch(new URL('config.json', document.baseURI), { cache: 'no-store' });
-    if (!response.ok) throw new Error('Could not load config.json.');
-    const config = await response.json();
+    const config = await (window.EOGConfigReady || fetch(new URL('config.json', document.baseURI), { cache: 'no-store' }).then(response => {
+      if (!response.ok) throw new Error('Could not load config.json.');
+      return response.json();
+    }));
     const clearance = JSON.parse(sessionStorage.getItem('eyeofgod.clearance.v9') || 'null');
     const token = new URL(location.href).searchParams.get('eg') || '';
     const valid = !!clearance && clearance.version === Number(config.protocol.clearanceVersion || 9) &&

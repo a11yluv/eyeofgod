@@ -2,13 +2,39 @@
 
 Minimal GitHub Pages verification preview. The eye keeps the two supplied PNG layers: eye-base.png and eye-pupil.png. The visual gate contains only the eye, progress bar, and kH/s rate; the destination page has a small reset-verification control.
 
-## Three layers of checking
+## Separate challenge profiles
 
-1. **Proof of work:** each candidate runs a 72-round sequential SHA-256 chain. The prior worker used 36 rounds and required 16 leading zero bits. The standard profile now requires 17 leading zero bits (1 in 131,072 expected candidates); browsers with strong automation indicators use 19 bits (1 in 524,288).
-2. **Independent verification and second workload:** the main page recomputes the winning 72-round chain and checks the difficulty before accepting it. The worker then runs a 128 MiB memory stage (falls back to 64 MiB if allocation fails), 4,194,304 memory-mixing accesses, PBKDF2-HMAC-SHA-512 with 240,000 iterations, and 300,000 sequential 521-bit modular squarings.
-3. **Automation-risk assessment:** the browser checks WebDriver, known Playwright/Puppeteer/Selenium/Phantom markers, headless user-agent strings, and trusted input-event variety. Strong initial automation signals raise the proof-of-work difficulty from 17 to 19 bits.
+### Normal browsers
 
-The rate display counts completed 72-round nonce chains per second, not individual SHA-256 operations. The standard profile doubles the chain length and doubles the target from 16 to 17 bits, so its expected first-stage work is about four times the previous version. The elevated profile is about sixteen times the previous version's expected first-stage work. Actual time varies widely by device, browser, and chance.
+The standard profile is deliberately kept close to the previous v3 workload:
+
+- 40 chained SHA-256 rounds per candidate (previously 36).
+- The same 16 leading zero bits, plus a 16-bit tail below 60,000. That makes the expected nonce search about 1.21× the previous first-stage work: (40 / 36) × (65,536 / 60,000).
+- 80 MiB of memory (previously 64 MiB).
+- 2,560,000 memory-mixing accesses (previously about 2,097,000).
+- PBKDF2-HMAC-SHA-512 with 150,000 iterations (previously 120,000).
+- 180,000 sequential 521-bit modular squarings (previously 150,000).
+
+The normal path therefore gets a modest increase, not the old four-times first-stage increase. Actual time varies by CPU, browser, memory availability, and chance.
+
+### Detectable CLI and automation browsers
+
+A heavier profile is selected when the browser exposes signals such as navigator.webdriver, headless/automation user-agent strings, Playwright/Puppeteer/Selenium/Phantom globals, or a command-line HTTP client user-agent:
+
+- 72 chained SHA-256 rounds per candidate.
+- 19 leading zero bits (1 in 524,288 expected candidates).
+- 128 MiB of memory (falls back to 64 MiB if allocation fails).
+- 4,194,304 memory-mixing accesses.
+- PBKDF2-HMAC-SHA-512 with 240,000 iterations.
+- 300,000 sequential 521-bit modular squarings.
+
+This is detection of exposed automation fingerprints, not a guarantee that every CLI-controlled browser is detected. A Playwright/Puppeteer setup can hide or patch its fingerprints; an ordinary browser with an unusual setup can also be misclassified. The browser score is a heuristic, not a probability or identity check.
+
+The rate display counts completed nonce candidates per second, not individual SHA-256 calls. Each candidate performs the profile's full sequential hash chain.
+
+### Independent checks
+
+The main page independently recomputes the winning SHA-256 chain and checks the selected profile's target. After the follow-on workload, it independently recomputes the final digest that binds the challenge, PBKDF2 output, and modular-squaring result.
 
 ## Automation assessment data
 

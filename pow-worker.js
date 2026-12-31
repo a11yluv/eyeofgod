@@ -32,9 +32,15 @@ function hasLeadingZeroBits(bytes, bits) {
   return true;
 }
 
+function meetsChallengeTarget(bytes, profile) {
+  if (profile === 'cli') return hasLeadingZeroBits(bytes, 19);
+  const partialTarget = (bytes[2] << 8) | bytes[3];
+  return hasLeadingZeroBits(bytes, 16) && partialTarget < 60000;
+}
+
 async function runProofOfWork(data) {
-  const rounds = 72;
-  const difficultyBits = data.difficultyBits === 19 ? 19 : 17;
+  const profile = data.profile === 'cli' ? 'cli' : 'standard';
+  const rounds = profile === 'cli' ? 72 : 40;
   const workers = Math.max(1, Math.floor(data.workers));
   let counter = Math.max(0, Math.floor(data.worker));
   let count = 0;
@@ -42,7 +48,7 @@ async function runProofOfWork(data) {
   while (true) {
     const result = await chainedHash(data.salt, data.nonce, counter, rounds);
     count++;
-    if (hasLeadingZeroBits(result, difficultyBits)) {
+    if (meetsChallengeTarget(result, profile)) {
       self.postMessage({
         type: 'found',
         hash: hex(result),
@@ -60,17 +66,32 @@ async function runProofOfWork(data) {
 }
 
 async function runRemaining(data) {
+  const profile = data.profile === 'cli' ? 'cli' : 'standard';
   const stageOneHash = String(data.stageOneHash || '');
   if (!/^[a-f0-9]{64}$/i.test(stageOneHash)) {
     throw new Error('Invalid stage-one digest.');
   }
 
+  const settings = profile === 'cli' ? {
+    memoryMiB: 128,
+    memoryMixRounds: 4096,
+    accessesPerRound: 1024,
+    pbkdf2Iterations: 240000,
+    modularSteps: 300000
+  } : {
+    memoryMiB: 80,
+    memoryMixRounds: 2500,
+    accessesPerRound: 1024,
+    pbkdf2Iterations: 150000,
+    modularSteps: 180000
+  };
+
+  let memoryMiB = settings.memoryMiB;
   let memory;
-  let memoryMiB = 128;
   try {
-    memory = new Uint32Array(32 * 1024 * 1024);
+    memory = new Uint32Array((memoryMiB * 1024 * 1024) / 4);
   } catch (_) {
-    memory = new Uint32Array(16 * 1024 * 1024);
+    memory = new Uint32Array((64 * 1024 * 1024) / 4);
     memoryMiB = 64;
   }
 
@@ -86,19 +107,17 @@ async function runRemaining(data) {
     }
   }
 
-  const rounds = 4096;
-  const accessesPerRound = 1024;
-  for (let round = 0; round < rounds; round++) {
-    for (let access = 0; access < accessesPerRound; access++) {
+  for (let round = 0; round < settings.memoryMixRounds; round++) {
+    for (let access = 0; access < settings.accessesPerRound; access++) {
       seed = (Math.imul(seed ^ (round + access), 1664525) + 1013904223) >>> 0;
-      const index = seed & (memory.length - 1);
-      const next = (index + 104729) & (memory.length - 1);
+      const index = seed % memory.length;
+      const next = (index + 104729) % memory.length;
       memory[index] = (memory[index] ^ memory[next] ^ seed) >>> 0;
     }
     if ((round & 63) === 0) {
       self.postMessage({
         type: 'progress',
-        progress: .12 + (round / rounds) * .32
+        progress: .12 + (round / settings.memoryMixRounds) * .32
       });
     }
   }
@@ -108,7 +127,7 @@ async function runRemaining(data) {
   const derived = await crypto.subtle.deriveBits({
     name: 'PBKDF2',
     salt: encoder.encode(data.salt + '|' + data.nonce),
-    iterations: 240000,
+    iterations: settings.pbkdf2Iterations,
     hash: 'SHA-512'
   }, key, 512);
   const stageTwoHash = hex(derived);
@@ -118,24 +137,25 @@ async function runRemaining(data) {
   let value = BigInt('0x' + stageTwoHash.slice(0, 64)) % modulus;
   if (value < 2n) value = 5n;
 
-  const steps = 300000;
-  for (let step = 0; step < steps; step++) {
+  for (let step = 0; step < settings.modularSteps; step++) {
     value = (value * value) % modulus;
     if (step % 3000 === 0) {
       self.postMessage({
         type: 'progress',
-        progress: .48 + .52 * (step / steps)
+        progress: .48 + .52 * (step / settings.modularSteps)
       });
     }
   }
 
+  const finalValueHex = value.toString(16);
   const finalProof = await crypto.subtle.digest(
     'SHA-256',
     encoder.encode(
       data.salt + '|' + data.nonce + '|' + stageOneHash + '|' +
-      stageTwoHash + '|' + value.toString(16)
+      stageTwoHash + '|' + finalValueHex
     )
   );
+
   self.postMessage({ type: 'progress', progress: 1 });
   self.postMessage({
     type: 'done',
@@ -143,7 +163,7 @@ async function runRemaining(data) {
     stageOneCounter: data.stageOneCounter,
     stageOneHash: stageOneHash,
     stageTwoHash: stageTwoHash,
-    finalValueHex: value.toString(16),
+    finalValueHex: finalValueHex,
     memoryMiB: memoryMiB
   });
 }

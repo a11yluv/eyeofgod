@@ -1,10 +1,9 @@
 (() => {
   'use strict';
 
-  const CLEARANCE_KEY = 'eyeofgod.clearance.v4';
+  const CLEARANCE_KEY = 'eyeofgod.clearance.v5';
   const ASSESSMENT_KEY = 'eyeofgod.assessment.v2';
-  const CHAIN_ROUNDS = 72;
-  const SALT = 'eyeofgod-pages-preview-v4';
+  const SALT = 'eyeofgod-pages-preview-v5';
   const gate = document.getElementById('gate');
   const bar = document.getElementById('bar');
   const progress = document.getElementById('progress');
@@ -18,6 +17,7 @@
       'eyeofgod.clearance',
       'eyeofgod.clearance.v2',
       'eyeofgod.clearance.v3',
+      'eyeofgod.clearance.v4',
       'eyeofgod.assessment.v1'
     ].forEach(key => sessionStorage.removeItem(key));
   }
@@ -49,7 +49,8 @@
     const ua = navigator.userAgent || '';
     const flags = [];
     const webdriver = navigator.webdriver === true;
-    const headlessUA = /HeadlessChrome|HeadlessFirefox|PhantomJS|SlimerJS|Puppeteer|Playwright/i.test(ua);
+    const headlessUA = /HeadlessChrome|HeadlessFirefox|PhantomJS|SlimerJS|Puppeteer|Playwright|Selenium|WebDriver/i.test(ua);
+    const commandLineUA = /curl|wget|httpie|python-requests|scrapy|lynx|w3m|links/i.test(ua);
     const markerChecks = [
       ['playwright-binding', () => '__playwright__binding__' in window],
       ['playwright-init-scripts', () => '__pwInitScripts' in window],
@@ -62,6 +63,7 @@
 
     if (webdriver) flags.push('navigator.webdriver');
     if (headlessUA) flags.push('headless-or-automation-user-agent');
+    if (commandLineUA) flags.push('command-line-user-agent');
 
     markerChecks.forEach(([name, check]) => {
       try {
@@ -71,27 +73,59 @@
       }
     });
 
+    const automationMarker = flags.some(flag =>
+      !['navigator.webdriver', 'headless-or-automation-user-agent', 'command-line-user-agent'].includes(flag)
+    );
+    const cliAutomation = webdriver || headlessUA || commandLineUA || automationMarker;
     let risk = 0;
     if (webdriver) risk += 55;
     if (headlessUA) risk += 40;
-    if (flags.some(flag => flag !== 'navigator.webdriver' && flag !== 'headless-or-automation-user-agent')) risk += 55;
+    if (commandLineUA) risk += 60;
+    if (automationMarker) risk += 55;
     risk = Math.min(100, risk);
 
     return {
       webdriver: webdriver,
       headlessUserAgent: headlessUA,
+      commandLineUA: commandLineUA,
+      automationMarker: automationMarker,
+      cliAutomation: cliAutomation,
       markers: flags,
       initialRisk: risk
     };
   }
 
   const initialSignals = inspectAutomation();
-  const elevatedChallenge = initialSignals.initialRisk >= 35;
-  const difficultyBits = elevatedChallenge ? 19 : 17;
+  // Apply the heavy profile only when the browser exposes a CLI/automation fingerprint.
+  const elevatedChallenge = initialSignals.cliAutomation;
+  const challengeProfile = elevatedChallenge ? 'cli' : 'standard';
+  const profileSettings = elevatedChallenge ? {
+    chainRounds: 72,
+    difficultyBits: 19,
+    tailThreshold: 0,
+    memoryMiB: 128,
+    memoryMixRounds: 4096,
+    accessesPerRound: 1024,
+    pbkdf2Iterations: 240000,
+    modularSteps: 300000,
+    expectedCandidates: 524288
+  } : {
+    chainRounds: 40,
+    difficultyBits: 16,
+    tailThreshold: 60000,
+    memoryMiB: 80,
+    memoryMixRounds: 2500,
+    accessesPerRound: 1024,
+    pbkdf2Iterations: 150000,
+    modularSteps: 180000,
+    expectedCandidates: Math.ceil(65536 * (65536 / 60000))
+  };
+  const CHAIN_ROUNDS = profileSettings.chainRounds;
+  const difficultyBits = profileSettings.difficultyBits;
   const cores = Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 2) - 1));
   const nonce = Array.from(crypto.getRandomValues(new Uint8Array(32)))
     .map(value => value.toString(16).padStart(2, '0')).join('');
-  const workerUrl = new URL('pow-worker.js?v=4', location.href);
+  const workerUrl = new URL('pow-worker.js?v=5', location.href);
   const workers = [];
   const startedAt = performance.now();
   let stageOneFinishedAt = 0;
@@ -140,6 +174,12 @@
     return true;
   }
 
+  function meetsChallengeTarget(bytes) {
+    if (elevatedChallenge) return hasLeadingZeroBits(bytes, 19);
+    const partialTarget = (bytes[2] << 8) | bytes[3];
+    return hasLeadingZeroBits(bytes, 16) && partialTarget < profileSettings.tailThreshold;
+  }
+
   async function independentlyVerify(candidate) {
     if (!Number.isSafeInteger(candidate.counter) || candidate.counter < 0) return false;
     if (typeof candidate.hash !== 'string' || !/^[a-f0-9]{64}$/i.test(candidate.hash)) return false;
@@ -158,8 +198,7 @@
 
     const actualHash = Array.from(digest)
       .map(value => value.toString(16).padStart(2, '0')).join('');
-    return actualHash === candidate.hash.toLowerCase() &&
-      hasLeadingZeroBits(digest, difficultyBits);
+    return actualHash === candidate.hash.toLowerCase() && meetsChallengeTarget(digest);
   }
 
   function makeAssessment() {
@@ -195,10 +234,15 @@
       scoreMeaning: 'heuristic score, not a human probability or identity result',
       identityEstablished: false,
       signalQuality: signalQuality,
-      challengeProfile: elevatedChallenge ? 'elevated' : 'standard',
+      challengeProfile: challengeProfile,
       challenge: {
         difficultyBits: difficultyBits,
+        tailThreshold: profileSettings.tailThreshold,
         chainRounds: CHAIN_ROUNDS,
+        memoryMiB: profileSettings.memoryMiB,
+        memoryMixRounds: profileSettings.memoryMixRounds,
+        pbkdf2Iterations: profileSettings.pbkdf2Iterations,
+        modularSteps: profileSettings.modularSteps,
         workerCount: cores
       },
       flags: Array.from(new Set(flags)),
@@ -229,12 +273,14 @@
   function finish(result) {
     const assessment = makeAssessment();
     const clearance = {
-      version: 4,
+      version: 5,
+      profile: challengeProfile,
       proof: result.proof,
       challenge: nonce,
       stageOneCounter: result.stageOneCounter,
       stageOneHash: result.stageOneHash,
       difficultyBits: difficultyBits,
+      tailThreshold: profileSettings.tailThreshold,
       chainRounds: CHAIN_ROUNDS,
       completedAt: new Date().toISOString()
     };
@@ -298,7 +344,8 @@
       nonce: nonce,
       stageOneHash: candidate.hash,
       stageOneCounter: candidate.counter,
-      difficultyBits: difficultyBits
+      difficultyBits: difficultyBits,
+      profile: challengeProfile
     });
   }
 
@@ -375,8 +422,7 @@
         if (message.type === 'hashes') {
           candidateCount += message.count;
           setRate(candidateCount);
-          const expected = Math.pow(2, difficultyBits);
-          setProgress(Math.min(34, (candidateCount / expected) * 34));
+          setProgress(Math.min(34, (candidateCount / profileSettings.expectedCandidates) * 34));
         }
         if (message.type === 'found' && !stageOneDone && !candidatePending) {
           candidatePending = true;
@@ -409,7 +455,8 @@
         worker: index,
         workers: cores,
         chainRounds: CHAIN_ROUNDS,
-        difficultyBits: difficultyBits
+        difficultyBits: difficultyBits,
+        profile: challengeProfile
       });
     }
   }

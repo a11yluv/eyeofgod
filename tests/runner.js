@@ -4,13 +4,8 @@
   const CLEARANCE_KEY = 'eyeofgod.clearance.v9';
   const QUICK_INTERVAL = 10000;
   const NETWORK_INTERVAL = 60000;
-
-  const signals = {
-    javascript: 0,
-    resources: 0,
-    rejections: 0,
-    csp: 0
-  };
+  const signals = { javascript: 0, resources: 0, rejections: 0, csp: 0 };
+  const networkOutputs = new Map();
 
   const tests = [
     {
@@ -311,14 +306,14 @@
     {
       area: 'INTERFACE',
       tier: 'quick',
-      name: 'Diagnostics panel has rounded black outline',
-      description: 'Checks that the diagnostics container has rounded corners and a dark visible border.',
+      name: 'Diagnostics results table is available',
+      description: 'Checks that the diagnostics table contains all 51 registered tests and the output/result columns.',
       run: () => {
-        const panel = document.getElementById('eog-diagnostics');
-        if (!panel) return false;
-        const style = getComputedStyle(panel);
-        return parseFloat(style.borderRadius) >= 8 &&
-          /rgb\(\s*17,\s*17,\s*17\s*\)/i.test(style.borderTopColor);
+        const body = document.getElementById('diagnostics-results');
+        const table = body?.closest('table');
+        return Boolean(body && table && table.querySelector('th:nth-child(5)')?.textContent.trim() === 'OUTPUT' &&
+          table.querySelector('th:nth-child(6)')?.textContent.trim() === 'RESULT' &&
+          body.rows.length === 51);
       }
     },
 
@@ -442,6 +437,7 @@
     }
   ];
 
+
   if (tests.length !== 51) {
     throw new Error('Expected 51 diagnostics tests; found ' + tests.length + '.');
   }
@@ -452,7 +448,10 @@
   }
 
   async function headOk(path) {
-    if (typeof AbortController !== 'function') return false;
+    if (typeof AbortController !== 'function') {
+      networkOutputs.set(path, 'AbortController is unavailable in this browser.');
+      return false;
+    }
     const controller = new AbortController();
     const timeout = window.setTimeout(() => controller.abort(), 7000);
     try {
@@ -462,11 +461,172 @@
         cache: 'no-store',
         signal: controller.signal
       });
+      networkOutputs.set(path, 'HTTP ' + response.status + ' ' + response.statusText);
       return response.ok;
-    } catch (_) {
+    } catch (error) {
+      networkOutputs.set(path, error && error.name === 'AbortError' ? 'Request timed out after 7 seconds.' : 'Request failed: ' + (error?.message || 'network error'));
       return false;
     } finally {
       window.clearTimeout(timeout);
+    }
+  }
+
+  function valueOutput(test, passed) {
+    const clearance = readClearance();
+    const cspMeta = Array.from(document.getElementsByTagName('meta')).find(meta =>
+      (meta.getAttribute('http-equiv') || '').toLowerCase() === 'content-security-policy'
+    );
+    const csp = cspMeta?.getAttribute('content') || '';
+    const directives = csp.split(';').map(part => part.trim()).filter(Boolean);
+    const worker = directives.find(part => /^worker-src\b/i.test(part)) ||
+      directives.find(part => /^child-src\b/i.test(part)) ||
+      directives.find(part => /^default-src\b/i.test(part));
+    const images = Array.from(document.querySelectorAll('.eye-mark img'));
+    const ids = Array.from(document.querySelectorAll('[id]')).map(node => node.id);
+    const links = Array.from(document.querySelectorAll('a'));
+    const buttons = Array.from(document.querySelectorAll('button'));
+
+    switch (test.name) {
+      case 'Clearance record exists':
+        return clearance ? 'Session clearance object found.' : 'No clearance object found in sessionStorage.';
+      case 'Clearance protocol is v9':
+        return 'Observed version: ' + (clearance?.version ?? 'missing') + '; expected version: 9.';
+      case 'Session token uses Base32 format':
+        return clearance?.token ? 'Token length: ' + clearance.token.length + '; expected: 8 Base32 characters.' : 'No session token is stored.';
+      case 'URL token matches stored token':
+        return 'URL parameter and stored token ' + (passed ? 'match.' : 'do not match or are missing.');
+      case 'Proof digest has valid format':
+        return clearance?.proof ? 'Observed digest length: ' + clearance.proof.length + '; expected: 64 hexadecimal characters.' : 'No proof digest is stored.';
+      case 'Assessment record is readable':
+        return window.eyeOfGodAssessment && typeof window.eyeOfGodAssessment === 'object'
+          ? 'Assessment object loaded; ' + Object.keys(window.eyeOfGodAssessment).length + ' top-level fields.'
+          : 'Assessment object is missing or unreadable.';
+      case 'Secure browser context':
+        return 'window.isSecureContext = ' + String(window.isSecureContext) + '.';
+      case 'Web Crypto API available':
+        return window.crypto?.subtle ? 'crypto.subtle is available.' : 'crypto.subtle is unavailable.';
+      case 'SHA-256 digest completes':
+        return passed ? 'SHA-256 completed; digest length: 32 bytes (256 bits).' : 'SHA-256 could not produce the expected digest.';
+      case 'Web Workers supported':
+        return 'Worker constructor: ' + typeof window.Worker + '.';
+      case 'BigInt arithmetic supported':
+        return typeof BigInt === 'function' ? '5 × 5 = ' + String(BigInt(5) * BigInt(5)) + '.' : 'BigInt is unavailable.';
+      case 'TextEncoder supported':
+        return typeof TextEncoder === 'function' ? 'Encoding "EOG" produces ' + new TextEncoder().encode('EOG').length + ' bytes.' : 'TextEncoder is unavailable.';
+      case 'Session storage read/write works':
+        return passed ? 'Temporary value written, read back and removed successfully.' : 'Session storage write/read/remove test failed.';
+      case 'Document language is declared':
+        return 'html lang="' + (document.documentElement.lang || '(empty)') + '".';
+      case 'Page title is present':
+        return 'Document title: ' + (document.title || '(empty)') + '.';
+      case 'Responsive viewport is configured':
+        return document.querySelector('meta[name="viewport"]')?.content || 'Viewport meta element is missing.';
+      case 'Main content landmark exists':
+        return document.querySelector('main#site-content') ? 'Found <main id="site-content">.' : 'Main landmark not found.';
+      case 'Page shell exists':
+        return document.querySelector('#site-content .page-shell') ? 'Found the page-shell container.' : 'Page-shell container is missing.';
+      case 'Exactly one primary page heading':
+        return 'H1 count inside page shell: ' + document.querySelectorAll('#site-content .page-shell h1').length + '.';
+      case 'All expected content sections exist': {
+        const expected = ['about', 'how-it-works', 'limits'];
+        const found = expected.filter(id => Boolean(document.getElementById(id)));
+        return found.length + '/' + expected.length + ' expected sections found: ' + found.join(', ') + '.';
+      }
+      case 'Footer exists':
+        return document.querySelector('.site-footer') ? 'Site footer element found.' : 'Site footer is missing.';
+      case 'HTML element IDs are unique':
+        return ids.length + ' IDs scanned; ' + (ids.length - new Set(ids).size) + ' duplicate IDs found.';
+      case 'Verified page is visible':
+        return 'Verified class: ' + document.documentElement.classList.contains('eyeofgod-verified') +
+          '; body visibility: ' + getComputedStyle(document.body).visibility + '.';
+      case 'Main navigation has an accessible name': {
+        const nav = document.querySelector('nav.site-nav');
+        return nav ? 'Navigation label: "' + (nav.getAttribute('aria-label') || '(missing)') + '".' : 'Main navigation not found.';
+      }
+      case 'Navigation targets resolve': {
+        const navLinks = Array.from(document.querySelectorAll('.site-nav a[href^="#"]'));
+        const missing = navLinks.filter(link => !document.getElementById(link.getAttribute('href').slice(1)));
+        return navLinks.length + ' navigation links checked; ' + missing.length + ' missing targets.';
+      }
+      case 'Every same-page anchor resolves': {
+        const anchors = Array.from(document.querySelectorAll('a[href^="#"]'));
+        const missing = anchors.filter(link => !document.getElementById(link.getAttribute('href').slice(1)));
+        return anchors.length + ' fragment links checked; ' + missing.length + ' missing targets.';
+      }
+      case 'All links have accessible names': {
+        const unnamed = links.filter(link => !(link.getAttribute('aria-label') || link.textContent || '').trim());
+        return links.length + ' links checked; ' + unnamed.length + ' without accessible names.';
+      }
+      case 'Brand link has an accessible label':
+        return 'Brand accessible label: ' + (document.querySelector('a.brand')?.getAttribute('aria-label') || '(missing)') + '.';
+      case 'Buttons have accessible names': {
+        const unnamed = buttons.filter(button => !(button.getAttribute('aria-label') || button.textContent || '').trim());
+        return buttons.length + ' buttons checked; ' + unnamed.length + ' without accessible names.';
+      }
+      case 'Main stylesheet is loaded':
+        return document.querySelector('link[href*="assets/css/site.css"]')?.sheet ? 'Main site stylesheet is loaded.' : 'Main site stylesheet is not loaded.';
+      case 'Diagnostics stylesheet is loaded':
+        return document.querySelector('link[href*="tests/panel.css"]')?.sheet ? 'Diagnostics stylesheet is loaded.' : 'Diagnostics stylesheet is not loaded.';
+      case 'Site session guard initialized':
+        return 'Reset function: ' + typeof window.eyeOfGodResetVerification +
+          '; verified class: ' + document.documentElement.classList.contains('eyeofgod-verified') + '.';
+      case 'Reset verification control exists': {
+        const button = document.getElementById('reset-verification');
+        return button ? 'Reset control found; type="' + button.type + '".' : 'Reset control is missing.';
+      }
+      case 'Both eye marks are present':
+        return 'Eye marks found: ' + document.querySelectorAll('.eye-mark').length + '; expected: 2.';
+      case 'All eye artwork has loaded': {
+        const loaded = images.filter(image => image.complete && image.naturalWidth > 0).length;
+        return loaded + '/' + images.length + ' eye images loaded with non-zero dimensions.';
+      }
+      case 'Eye artwork uses same-origin assets': {
+        const origins = [...new Set(images.map(image => {
+          try { return new URL(image.currentSrc || image.src, document.baseURI).origin; }
+          catch (_) { return 'invalid URL'; }
+        }))];
+        return 'Observed image origins: ' + (origins.join(', ') || 'none') + '.';
+      }
+      case 'Diagnostics results table is available': {
+        const body = document.getElementById('diagnostics-results');
+        return body ? 'Results table found; ' + body.rows.length + ' test rows created.' : 'Diagnostics table body is missing.';
+      }
+      case 'Content Security Policy is present':
+        return cspMeta ? 'CSP meta element found; ' + directives.length + ' directives declared.' : 'No CSP meta element found.';
+      case 'No inline executable scripts': {
+        const executable = Array.from(document.scripts).filter(script => {
+          const type = (script.getAttribute('type') || '').trim().toLowerCase();
+          const isExecutable = !type || type === 'module' || type === 'text/javascript' || type === 'application/javascript';
+          return isExecutable && !script.src && script.textContent.trim();
+        });
+        return document.scripts.length + ' script elements scanned; ' + executable.length + ' inline executable scripts found.';
+      }
+      case 'CSP restricts workers to same origin':
+        return worker ? 'Effective worker directive: ' + worker + '.' : 'No worker-src, child-src or default-src directive found.';
+      case 'Browser is currently online':
+        return 'navigator.onLine = ' + String(navigator.onLine) + '.';
+      case 'No uncaught JavaScript errors observed':
+        return signals.javascript + ' uncaught JavaScript error event(s) observed since diagnostics started.';
+      case 'No unhandled promise rejections observed':
+        return signals.rejections + ' unhandled Promise rejection event(s) observed since diagnostics started.';
+      case 'No failed resource events observed':
+        return signals.resources + ' failed resource event(s) observed since diagnostics started.';
+      case 'No Content Security Policy violations observed':
+        return signals.csp + ' CSP violation event(s) observed since diagnostics started.';
+      case 'Gate entry page responds':
+        return networkOutputs.get('index.html') || 'No network request result recorded.';
+      case 'Proof-of-work worker responds':
+        return networkOutputs.get('assets/js/gate/pow-worker.js') || 'No network request result recorded.';
+      case 'Decoy worker responds':
+        return networkOutputs.get('assets/js/workers/decoy-worker.js') || 'No network request result recorded.';
+      case 'Administration decoy responds':
+        return networkOutputs.get('admin.html') || 'No network request result recorded.';
+      case 'Bodies decoy responds':
+        return networkOutputs.get('v2/admin.html') || 'No network request result recorded.';
+      case 'Gate script responds':
+        return networkOutputs.get('assets/js/gate/index.js') || 'No network request result recorded.';
+      default:
+        return passed ? 'Check completed successfully.' : 'Check did not meet its expected condition.';
     }
   }
 
@@ -477,135 +637,166 @@
     return node;
   }
 
-  let resultsBody;
-  let summary;
-  let updated;
-  let runButton;
-  let scanning = false;
-  let lastNetworkAt = 0;
+  const resultsBody = document.getElementById('diagnostics-results');
+  const summary = document.getElementById('diagnostics-summary');
+  const updated = document.getElementById('diagnostics-updated');
+  const runButton = document.getElementById('diagnostics-run');
+  const choice = document.getElementById('diagnostics-choice');
 
-  function buildRows() {
-    resultsBody = document.getElementById('diagnostics-results');
-    if (!resultsBody) throw new Error('Diagnostics table body is missing.');
+  if (!resultsBody || !summary || !updated || !runButton || !choice) return;
+
+  let scanning = false;
+
+  function buildRowsAndOptions() {
     resultsBody.textContent = '';
+    const areas = [...new Set(tests.map(test => test.area))];
+
+    areas.forEach(area => {
+      const group = document.createElement('optgroup');
+      group.label = area;
+      const areaOption = document.createElement('option');
+      areaOption.value = 'area:' + area;
+      areaOption.textContent = 'Run all ' + area.toLowerCase() + ' tests';
+      group.append(areaOption);
+      tests.forEach((test, index) => {
+        if (test.area !== area) return;
+        const option = document.createElement('option');
+        option.value = 'test:' + index;
+        option.textContent = test.name;
+        group.append(option);
+      });
+      choice.append(group);
+    });
 
     tests.forEach((test, index) => {
       const row = document.createElement('tr');
-      row.dataset.area = test.area;
-
+      row.dataset.testIndex = String(index);
       const number = makeElement('td', 'diagnostics-number', String(index + 1).padStart(2, '0'));
       const area = makeElement('td', 'diagnostics-area', test.area);
       const name = makeElement('th', 'diagnostics-test-name', test.name);
       name.scope = 'row';
       const description = makeElement('td', 'diagnostics-test-description', test.description);
-      const result = makeElement('td', 'diagnostics-result', 'WAIT');
+      const output = makeElement('td', 'diagnostics-test-output', 'Waiting to run.');
+      const result = makeElement('td', 'diagnostics-result', 'NOT RUN');
       result.dataset.result = 'wait';
-
-      row.append(number, area, name, description, result);
+      row.append(number, area, name, description, output, result);
       resultsBody.append(row);
     });
   }
 
   function renderSummary() {
-    const rows = Array.from(resultsBody.querySelectorAll('.diagnostics-result'));
-    const yes = rows.filter(row => row.dataset.result === 'yes').length;
-    const no = rows.filter(row => row.dataset.result === 'no').length;
-    const wait = tests.length - yes - no;
-
-    summary.textContent = wait
-      ? yes + ' YES · ' + no + ' NO · ' + wait + ' WAIT'
+    const states = Array.from(resultsBody.querySelectorAll('.diagnostics-result'));
+    const yes = states.filter(cell => cell.dataset.result === 'yes').length;
+    const no = states.filter(cell => cell.dataset.result === 'no').length;
+    const waiting = tests.length - yes - no;
+    summary.textContent = waiting
+      ? yes + ' YES · ' + no + ' NO · ' + waiting + ' NOT RUN'
       : yes + ' YES · ' + no + ' NO';
-
-    summary.dataset.state = no ? 'fail' : (wait ? 'running' : 'pass');
+    summary.dataset.state = no ? 'fail' : (waiting ? 'running' : 'pass');
     updated.textContent = 'LAST UPDATE ' + new Date().toLocaleTimeString();
   }
 
-  async function runScan(includeNetwork) {
-    if (scanning) return;
-    scanning = true;
-    runButton.disabled = true;
-    runButton.textContent = 'CHECKING…';
-
-    const selected = tests.filter(test => test.tier === 'quick' || includeNetwork);
-    try {
-      const outcomes = await Promise.all(selected.map(async test => {
-        try {
-          return { test, passed: (await test.run()) === true };
-        } catch (_) {
-          return { test, passed: false };
-        }
-      }));
-
-      outcomes.forEach(outcome => {
-        const index = tests.indexOf(outcome.test);
-        const row = resultsBody.rows[index];
-        const result = row?.querySelector('.diagnostics-result');
-        if (!result) return;
-
-        result.dataset.result = outcome.passed ? 'yes' : 'no';
-        result.textContent = outcome.passed ? 'YES' : 'NO';
-      });
-
-      if (includeNetwork) lastNetworkAt = Date.now();
-      renderSummary();
-    } finally {
-      scanning = false;
-      runButton.disabled = false;
-      runButton.textContent = 'RUN ALL TESTS';
-    }
+  function setRow(index, result, output) {
+    const row = resultsBody.querySelector('tr[data-test-index="' + index + '"]');
+    if (!row) return;
+    const outputCell = row.querySelector('.diagnostics-test-output');
+    const resultCell = row.querySelector('.diagnostics-result');
+    outputCell.textContent = output;
+    resultCell.textContent = result ? 'YES' : 'NO';
+    resultCell.dataset.result = result ? 'yes' : 'no';
+    row.dataset.state = result ? 'pass' : 'fail';
   }
 
-  function updateRuntimeSignal(kind) {
-    signals[kind]++;
+  async function runTests(selectedTests) {
+    if (scanning || !selectedTests.length) return;
+    scanning = true;
+    runButton.disabled = true;
+    runButton.textContent = 'RUNNING…';
+
+    selectedTests.forEach(test => {
+      const index = tests.indexOf(test);
+      const row = resultsBody.querySelector('tr[data-test-index="' + index + '"]');
+      const output = row?.querySelector('.diagnostics-test-output');
+      const result = row?.querySelector('.diagnostics-result');
+      if (output) output.textContent = 'Executing check in this browser…';
+      if (result) {
+        result.textContent = 'RUNNING';
+        result.dataset.result = 'wait';
+      }
+    });
     renderSummary();
-    runScan(false);
+
+    await Promise.all(selectedTests.map(async test => {
+      const index = tests.indexOf(test);
+      let passed = false;
+      try {
+        passed = (await test.run()) === true;
+      } catch (error) {
+        networkOutputs.set(test.name, error?.message || 'Execution error.');
+      }
+      setRow(index, passed, valueOutput(test, passed));
+      renderSummary();
+    }));
+
+    scanning = false;
+    runButton.disabled = false;
+    runButton.textContent = 'RUN SELECTED';
+  }
+
+  function selectedTests() {
+    const value = choice.value;
+    if (value === 'all') return tests.slice();
+    if (value.startsWith('area:')) {
+      const area = value.slice(5);
+      return tests.filter(test => test.area === area);
+    }
+    if (value.startsWith('test:')) {
+      const index = Number(value.slice(5));
+      return Number.isInteger(index) && tests[index] ? [tests[index]] : [];
+    }
+    return [];
+  }
+
+  function refreshRuntimeTest(name) {
+    const test = tests.find(item => item.name === name);
+    if (test) runTests([test]);
   }
 
   function start() {
-    if (!document.body ||
-        !document.documentElement.classList.contains('eyeofgod-verified') ||
-        document.getElementById('diagnostics-results')?.dataset.ready === 'true') return;
-
-    summary = document.getElementById('diagnostics-summary');
-    updated = document.getElementById('diagnostics-updated');
-    runButton = document.getElementById('diagnostics-run');
-    if (!summary || !updated || !runButton) return;
-
-    buildRows();
-    resultsBody.dataset.ready = 'true';
-
-    runButton.addEventListener('click', () => runScan(true));
+    buildRowsAndOptions();
+    choice.value = 'all';
+    runButton.addEventListener('click', () => runTests(selectedTests()));
 
     window.addEventListener('error', event => {
       if (event.target && event.target !== window && event.target.tagName) {
-        updateRuntimeSignal('resources');
+        signals.resources++;
+        refreshRuntimeTest('No failed resource events observed');
       } else {
-        updateRuntimeSignal('javascript');
+        signals.javascript++;
+        refreshRuntimeTest('No uncaught JavaScript errors observed');
       }
     }, true);
+    window.addEventListener('unhandledrejection', () => {
+      signals.rejections++;
+      refreshRuntimeTest('No unhandled promise rejections observed');
+    });
+    document.addEventListener('securitypolicyviolation', () => {
+      signals.csp++;
+      refreshRuntimeTest('No Content Security Policy violations observed');
+    });
 
-    window.addEventListener('unhandledrejection', () => updateRuntimeSignal('rejections'));
-    document.addEventListener('securitypolicyviolation', () => updateRuntimeSignal('csp'));
-
-    window.addEventListener('online', () => runScan(true));
-    window.addEventListener('offline', () => runScan(false));
-    window.addEventListener('pageshow', () => runScan(Date.now() - lastNetworkAt >= NETWORK_INTERVAL));
+    window.addEventListener('online', () => refreshRuntimeTest('Browser is currently online'));
+    window.addEventListener('offline', () => refreshRuntimeTest('Browser is currently online'));
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'visible') {
-        runScan(Date.now() - lastNetworkAt >= NETWORK_INTERVAL);
+        runTests(tests.filter(test => test.tier === 'quick'));
       }
     });
 
-    runScan(true);
-    window.setInterval(() => runScan(false), QUICK_INTERVAL);
-    window.setInterval(() => {
-      if (Date.now() - lastNetworkAt >= NETWORK_INTERVAL) runScan(true);
-    }, NETWORK_INTERVAL);
+    runTests(tests);
+    window.setInterval(() => runTests(tests.filter(test => test.tier === 'quick')), QUICK_INTERVAL);
+    window.setInterval(() => runTests(tests.filter(test => test.tier === 'network')), NETWORK_INTERVAL);
   }
 
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', start, { once: true });
-  } else {
-    start();
-  }
+  start();
 })();

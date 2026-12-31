@@ -13,9 +13,9 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="assets/css/site.css?v=10">
-  <link rel="stylesheet" href="tests/panel.css?v=3">
+  <link rel="stylesheet" href="tests/panel.css?v=4">
   <script defer src="assets/js/site/site.js?v=9"></script>
-  <script defer src="tests/runner.js?v=4"></script>
+  <script defer src="tests/runner.js?v=5"></script>
 </head>
 <body>
   <main id="site-content">
@@ -136,7 +136,11 @@
               <p class="diagnostics-updated" id="diagnostics-updated">Preparing first scan…</p>
             </div>
             <div class="diagnostics-actions">
-              <button class="diagnostics-run" id="diagnostics-run" type="button">RUN ALL TESTS</button>
+              <label class="diagnostics-select-label" for="diagnostics-choice">SELECT DIAGNOSTIC</label>
+              <select class="diagnostics-select" id="diagnostics-choice" aria-label="Choose a diagnostic to run">
+                <option value="all">All diagnostics — 51 tests</option>
+              </select>
+              <button class="diagnostics-run" id="diagnostics-run" type="button">RUN SELECTED</button>
             </div>
           </div>
 
@@ -148,11 +152,12 @@
                   <th scope="col">AREA</th>
                   <th scope="col">TEST</th>
                   <th scope="col">DESCRIPTION</th>
+                  <th scope="col">OUTPUT</th>
                   <th scope="col">RESULT</th>
                 </tr>
               </thead>
               <tbody id="diagnostics-results">
-                <tr><td colspan="5">Preparing diagnostics…</td></tr>
+                <tr><td colspan="6">Choose a diagnostic above to begin.</td></tr>
               </tbody>
             </table>
           </div>

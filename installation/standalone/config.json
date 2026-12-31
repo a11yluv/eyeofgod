@@ -1,0 +1,102 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "name": "Eye of God",
+    "tagline": "Mk-Ultra II of anti-bots"
+  },
+  "protocol": {
+    "clearanceVersion": 9,
+    "assessmentVersion": 5,
+    "sessionKey": "eyeofgod.clearance.v9",
+    "assessmentKey": "eyeofgod.assessment.v5",
+    "tokenAlphabet": "ABCDEFGHJKLMNPQRSTUVWXYZ23456789",
+    "tokenLength": 8,
+    "proofAlgorithm": "SHA-256"
+  },
+  "gate": {
+    "profileMode": "adaptive",
+    "profile": "standard",
+    "successPage": "verified.html",
+    "afterVerification": "site.html",
+    "worker": "assets/js/gate/pow-worker.js",
+    "salt": "eyeofgod-standalone-v1",
+    "profiles": {
+      "standard": {
+        "chainRounds": 40,
+        "difficultyBits": 16,
+        "tailThreshold": 60000,
+        "memoryMiB": 80,
+        "memoryMixRounds": 2500,
+        "accessesPerRound": 1024,
+        "pbkdf2Iterations": 150000,
+        "modularSteps": 180000
+      },
+      "cli": {
+        "chainRounds": 72,
+        "difficultyBits": 19,
+        "tailThreshold": 0,
+        "memoryMiB": 128,
+        "memoryMixRounds": 4096,
+        "accessesPerRound": 1024,
+        "pbkdf2Iterations": 240000,
+        "modularSteps": 300000
+      },
+      "shadowrealm": {
+        "chainRounds": 72,
+        "difficultyBits": 19,
+        "tailThreshold": 2184,
+        "memoryMiB": 128,
+        "memoryMixRounds": 122880,
+        "accessesPerRound": 1024,
+        "pbkdf2Iterations": 7200000,
+        "modularSteps": 9000000
+      }
+    }
+  },
+  "honeypots": {
+    "enabled": true,
+    "rootAdmin": {
+      "enabled": true,
+      "path": "admin.html",
+      "worker": "assets/js/workers/decoy-worker.js",
+      "defaultWorkBudgetMs": 10000,
+      "viewerConfidenceScoreForMaximumBudget": 100,
+      "maximumWorkBudgetMs": 30000
+    },
+    "bodies": {
+      "enabled": true,
+      "path": "v2/admin.html",
+      "worker": "../assets/js/workers/decoy-worker.js",
+      "imageCount": 3,
+      "imageEndpoint": "https://cataas.com/cat?width=640&height=480&cache=",
+      "workBudgetMs": 30000
+    }
+  },
+  "decoyWorkload": {
+    "maximumDurationMs": 30000,
+    "maximumMemoryMiB": 16,
+    "defaultMemoryMiB": 8,
+    "chainRounds": 72,
+    "memoryTouchesPerBatch": 4096,
+    "modularStepsPerBatch": 64,
+    "workersPerPage": 1,
+    "yielding": true,
+    "cancellable": true
+  },
+  "diagnostics": {
+    "enabled": true,
+    "path": "creator/diagnostics.html",
+    "authentication": "HTTP Basic Auth enforced by the web server"
+  },
+  "restrictions": {
+    "collectCredentials": false,
+    "collectRequestIp": false,
+    "transmitViewerProfile": false,
+    "persistViewerProfile": false,
+    "issueClearanceFromHoneypot": false,
+    "infiniteWorkload": false,
+    "freezeVisitorBrowser": false,
+    "useNavigatorWebdriverInViewerConfidence": false,
+    "robotsTxtIsAccessControl": false
+  }
+}

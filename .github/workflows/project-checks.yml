@@ -38,3 +38,6 @@ jobs:
 
       - name: Verify required project files
         run: node installation/scripts/verify-installation.js .
+
+      - name: Verify standalone installation package
+        run: node installation/standalone/tests/verify-package.mjs

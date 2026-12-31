@@ -4,6 +4,10 @@ Eye of God (EOG) is an experimental browser-verification gate for static website
 
 The project is intentionally small and dependency-free at runtime: a minimal monochrome gate, a plain-language project introduction, two isolated honeypot stages, reusable installation utilities and browser diagnostics.
 
+## Standalone install package
+
+For a complete copy-and-upload deployment bundle with its own `config.json`, gate, proof worker, eye assets, session guard, sample destination, Northstar and THE BODIES honeypots, bounded decoy workload, creator diagnostics and tests, see [`installation/standalone/`](installation/standalone/README.md). Upload that folder's contents to your own HTTPS site and follow its quick-start guide. The creator diagnostics require real web-server authentication (Apache or Nginx); GitHub Pages cannot make them private.
+
 ## Get it running
 
 **Requirements:** a modern browser. Python 3 is only needed for the simple local preview below. The hosted pages do not need Node.js, npm or a build step.

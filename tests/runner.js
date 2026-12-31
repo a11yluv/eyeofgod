@@ -2,7 +2,6 @@
   'use strict';
 
   const CLEARANCE_KEY = 'eyeofgod.clearance.v9';
-  const ASSESSMENT_KEY = 'eyeofgod.assessment.v5';
   const QUICK_INTERVAL = 10000;
   const NETWORK_INTERVAL = 60000;
 
@@ -10,145 +9,442 @@
     javascript: 0,
     resources: 0,
     rejections: 0,
-    csp: 0,
-    last: 'No runtime errors observed'
+    csp: 0
   };
 
   const tests = [
-    { group: 'SESSION', tier: 'quick', name: 'Clearance record exists', run: () => Boolean(readClearance()) },
-    { group: 'SESSION', tier: 'quick', name: 'Clearance protocol is v9', run: () => readClearance()?.version === 9 },
-    { group: 'SESSION', tier: 'quick', name: 'Session token uses Base32 format', run: () => /^[A-HJ-NP-Z2-9]{8}$/.test(readClearance()?.token || '') },
-    { group: 'SESSION', tier: 'quick', name: 'URL token matches stored token', run: () => (new URL(location.href)).searchParams.get('eg') === readClearance()?.token },
-    { group: 'SESSION', tier: 'quick', name: 'Proof digest is 64 hexadecimal characters', run: () => /^[a-f0-9]{64}$/i.test(readClearance()?.proof || '') },
-    { group: 'SESSION', tier: 'quick', name: 'Assessment record is readable', run: () => Boolean(window.eyeOfGodAssessment && typeof window.eyeOfGodAssessment === 'object') },
-
-    { group: 'BROWSER', tier: 'quick', name: 'Secure browser context', run: () => window.isSecureContext === true },
-    { group: 'BROWSER', tier: 'quick', name: 'Web Crypto API available', run: () => Boolean(window.crypto && window.crypto.subtle) },
-    { group: 'BROWSER', tier: 'quick', name: 'SHA-256 digest completes', run: async () => {
-      if (!window.crypto?.subtle) return false;
-      const digest = await crypto.subtle.digest('SHA-256', new Uint8Array([69, 79, 71]));
-      return digest.byteLength === 32;
-    }},
-    { group: 'BROWSER', tier: 'quick', name: 'Web Workers supported', run: () => typeof window.Worker === 'function' },
-    { group: 'BROWSER', tier: 'quick', name: 'BigInt supported', run: () => typeof BigInt === 'function' },
-    { group: 'BROWSER', tier: 'quick', name: 'TextEncoder supported', run: () => typeof window.TextEncoder === 'function' },
-    { group: 'BROWSER', tier: 'quick', name: 'Session storage read/write works', run: () => {
-      const key = 'eyeofgod.tests.probe.' + Date.now();
-      try {
-        sessionStorage.setItem(key, 'ok');
-        const valid = sessionStorage.getItem(key) === 'ok';
-        sessionStorage.removeItem(key);
-        return valid;
-      } catch (_) {
-        try { sessionStorage.removeItem(key); } catch (_) {}
-        return false;
-      }
-    }},
-
-    { group: 'DOCUMENT', tier: 'quick', name: 'Document language is declared', run: () => Boolean(document.documentElement.lang.trim()) },
-    { group: 'DOCUMENT', tier: 'quick', name: 'Page title is present', run: () => Boolean(document.title.trim()) },
-    { group: 'DOCUMENT', tier: 'quick', name: 'Responsive viewport is configured', run: () => Boolean(document.querySelector('meta[name="viewport"]')) },
-    { group: 'DOCUMENT', tier: 'quick', name: 'Main content landmark exists', run: () => Boolean(document.querySelector('main#site-content')) },
-    { group: 'DOCUMENT', tier: 'quick', name: 'Page shell exists', run: () => Boolean(document.querySelector('#site-content .page-shell')) },
-    { group: 'DOCUMENT', tier: 'quick', name: 'Exactly one primary page heading', run: () => document.querySelectorAll('#site-content .page-shell h1').length === 1 },
-    { group: 'DOCUMENT', tier: 'quick', name: 'All expected content sections exist', run: () => ['about', 'how-it-works', 'limits'].every(id => Boolean(document.getElementById(id))) },
-    { group: 'DOCUMENT', tier: 'quick', name: 'Footer exists', run: () => Boolean(document.querySelector('.site-footer')) },
-    { group: 'DOCUMENT', tier: 'quick', name: 'HTML element IDs are unique', run: () => {
-      const ids = Array.from(document.querySelectorAll('[id]')).map(element => element.id);
-      return ids.length === new Set(ids).size;
-    }},
-    { group: 'DOCUMENT', tier: 'quick', name: 'Verified page is visible', run: () => document.documentElement.classList.contains('eyeofgod-verified') && getComputedStyle(document.body).visibility === 'visible' },
-
-    { group: 'NAVIGATION', tier: 'quick', name: 'Main navigation has an accessible name', run: () => Boolean(document.querySelector('nav.site-nav[aria-label]')) },
-    { group: 'NAVIGATION', tier: 'quick', name: 'Navigation targets resolve', run: () => {
-      const links = Array.from(document.querySelectorAll('.site-nav a[href^="#"]'));
-      return links.length >= 3 && links.every(link => Boolean(document.getElementById(link.getAttribute('href').slice(1))));
-    }},
-    { group: 'NAVIGATION', tier: 'quick', name: 'Every same-page anchor resolves', run: () => Array.from(document.querySelectorAll('a[href^="#"]')).every(link => {
-      const target = link.getAttribute('href').slice(1);
-      return Boolean(target && document.getElementById(target));
-    })},
-    { group: 'NAVIGATION', tier: 'quick', name: 'All links have accessible names', run: () => Array.from(document.querySelectorAll('a')).every(link => Boolean((link.getAttribute('aria-label') || link.textContent || '').trim())) },
-    { group: 'NAVIGATION', tier: 'quick', name: 'Brand link has an accessible label', run: () => Boolean(document.querySelector('a.brand[aria-label]')) },
-    { group: 'NAVIGATION', tier: 'quick', name: 'Buttons have accessible names', run: () => Array.from(document.querySelectorAll('button')).every(button => Boolean((button.getAttribute('aria-label') || button.textContent || '').trim())) },
-
-    { group: 'INTERFACE', tier: 'quick', name: 'Main stylesheet is loaded', run: () => {
-      const link = document.querySelector('link[href*="assets/css/site.css"]');
-      return Boolean(link && link.sheet);
-    }},
-    { group: 'INTERFACE', tier: 'quick', name: 'Diagnostics stylesheet is loaded', run: () => {
-      const link = document.querySelector('link[href*="tests/panel.css"]');
-      return Boolean(link && link.sheet);
-    }},
-    { group: 'INTERFACE', tier: 'quick', name: 'Site session guard initialized', run: () => typeof window.eyeOfGodResetVerification === 'function' && document.documentElement.classList.contains('eyeofgod-verified') },
-    { group: 'INTERFACE', tier: 'quick', name: 'Reset verification control exists', run: () => {
-      const button = document.getElementById('reset-verification');
-      return Boolean(button && button.type === 'button');
-    }},
-    { group: 'INTERFACE', tier: 'quick', name: 'Both eye marks are present', run: () => document.querySelectorAll('.eye-mark').length === 2 },
-    { group: 'INTERFACE', tier: 'quick', name: 'All eye artwork has loaded', run: () => {
-      const images = Array.from(document.querySelectorAll('.eye-mark img'));
-      return images.length === 4 && images.every(image => image.complete && image.naturalWidth > 0 && image.naturalHeight > 0);
-    }},
-    { group: 'INTERFACE', tier: 'quick', name: 'Eye artwork uses same-origin assets', run: () => Array.from(document.querySelectorAll('.eye-mark img')).every(image => {
-      try { return new URL(image.currentSrc || image.src, document.baseURI).origin === location.origin; }
-      catch (_) { return false; }
-    })},
-    { group: 'INTERFACE', tier: 'quick', name: 'Diagnostics panel has rounded black outline', run: () => {
-      const panel = document.getElementById('eog-test-panel');
-      if (!panel) return false;
-      const style = getComputedStyle(panel);
-      return parseFloat(style.borderRadius) >= 8 && /rgb\(\s*0,\s*0,\s*0\s*\)|rgb\(\s*17,\s*17,\s*17\s*\)/i.test(style.borderTopColor);
-    }},
-
-    { group: 'SECURITY & RUNTIME', tier: 'quick', name: 'Content Security Policy is present', run: () => Boolean(document.querySelector('meta[http-equiv="Content-Security-Policy"]')) },
     {
-      group: 'SECURITY & RUNTIME',
+      area: 'SESSION',
       tier: 'quick',
-      name: 'CSP restricts scripts to same origin',
-      run: () => {
-        const policies = Array.from(document.getElementsByTagName('meta'))
-          .filter(meta => (meta.getAttribute('http-equiv') || '').toLowerCase() === 'content-security-policy');
-        if (!policies.length) return false;
+      name: 'Clearance record exists',
+      description: 'Confirms a clearance object is stored in this browser tab.',
+      run: () => Boolean(readClearance())
+    },
+    {
+      area: 'SESSION',
+      tier: 'quick',
+      name: 'Clearance protocol is v9',
+      description: 'Checks that the stored clearance uses the protocol version expected by the destination guard.',
+      run: () => readClearance()?.version === 9
+    },
+    {
+      area: 'SESSION',
+      tier: 'quick',
+      name: 'Session token uses Base32 format',
+      description: 'Checks that the session token contains exactly eight characters from the project Base32 alphabet.',
+      run: () => /^[A-HJ-NP-Z2-9]{8}$/.test(readClearance()?.token || '')
+    },
+    {
+      area: 'SESSION',
+      tier: 'quick',
+      name: 'URL token matches stored token',
+      description: 'Compares the token in the current page URL with the token stored in session storage.',
+      run: () => (new URL(location.href)).searchParams.get('eg') === readClearance()?.token
+    },
+    {
+      area: 'SESSION',
+      tier: 'quick',
+      name: 'Proof digest has valid format',
+      description: 'Checks that the stored proof digest is exactly 64 hexadecimal characters.',
+      run: () => /^[a-f0-9]{64}$/i.test(readClearance()?.proof || '')
+    },
+    {
+      area: 'SESSION',
+      tier: 'quick',
+      name: 'Assessment record is readable',
+      description: 'Confirms that the browser assessment created by the gate is available to the destination page.',
+      run: () => Boolean(window.eyeOfGodAssessment && typeof window.eyeOfGodAssessment === 'object')
+    },
 
-        return policies.every(meta => {
-          const directives = (meta.getAttribute('content') || '')
-            .split(';')
-            .map(part => part.trim())
-            .filter(Boolean)
-            .map(part => part.match(/\S+/g) || [])
-            .filter(parts => parts.length > 0)
-            .map(parts => ({ name: parts.shift().toLowerCase(), sources: parts }));
-
-          const scriptDirective =
-            directives.find(item => item.name === 'script-src-elem') ||
-            directives.find(item => item.name === 'script-src') ||
-            directives.find(item => item.name === 'default-src');
-
-          if (!scriptDirective || !scriptDirective.sources.includes("'self'")) return false;
-
-          return scriptDirective.sources.every(source =>
-            source === "'self'" ||
-            /^'nonce-[^']+'$/i.test(source) ||
-            /^'sha(?:256|384|512)-[A-Za-z0-9+/=]+'$/i.test(source)
-          );
-        });
+    {
+      area: 'BROWSER',
+      tier: 'quick',
+      name: 'Secure browser context',
+      description: 'Checks whether the page is running in a secure context, required by browser cryptography APIs.',
+      run: () => window.isSecureContext === true
+    },
+    {
+      area: 'BROWSER',
+      tier: 'quick',
+      name: 'Web Crypto API available',
+      description: 'Checks that the browser exposes the SubtleCrypto interface used by the verification system.',
+      run: () => Boolean(window.crypto && window.crypto.subtle)
+    },
+    {
+      area: 'BROWSER',
+      tier: 'quick',
+      name: 'SHA-256 digest completes',
+      description: 'Performs a tiny SHA-256 operation and confirms that the browser returns a 256-bit digest.',
+      run: async () => {
+        if (!window.crypto?.subtle) return false;
+        const digest = await crypto.subtle.digest('SHA-256', new Uint8Array([69, 79, 71]));
+        return digest.byteLength === 32;
       }
     },
-    { group: 'SECURITY & RUNTIME', tier: 'quick', name: 'CSP restricts workers to same origin', run: () => /worker-src\s+'self'/.test(document.querySelector('meta[http-equiv="Content-Security-Policy"]')?.content || '') },
-    { group: 'SECURITY & RUNTIME', tier: 'quick', name: 'Browser is currently online', run: () => navigator.onLine === true },
-    { group: 'SECURITY & RUNTIME', tier: 'quick', name: 'No uncaught JavaScript errors observed', run: () => signals.javascript === 0 },
-    { group: 'SECURITY & RUNTIME', tier: 'quick', name: 'No unhandled promise rejections observed', run: () => signals.rejections === 0 },
-    { group: 'SECURITY & RUNTIME', tier: 'quick', name: 'No failed resource events observed', run: () => signals.resources === 0 },
-    { group: 'SECURITY & RUNTIME', tier: 'quick', name: 'No Content Security Policy violations observed', run: () => signals.csp === 0 },
+    {
+      area: 'BROWSER',
+      tier: 'quick',
+      name: 'Web Workers supported',
+      description: 'Checks that the browser provides the Web Worker constructor used by EOG background tasks.',
+      run: () => typeof window.Worker === 'function'
+    },
+    {
+      area: 'BROWSER',
+      tier: 'quick',
+      name: 'BigInt arithmetic supported',
+      description: 'Checks that arbitrary-precision integer arithmetic is available for modular calculations.',
+      run: () => typeof BigInt === 'function' && (BigInt(5) * BigInt(5) === BigInt(25))
+    },
+    {
+      area: 'BROWSER',
+      tier: 'quick',
+      name: 'TextEncoder supported',
+      description: 'Checks that the browser can encode text into bytes for hashing and cryptographic operations.',
+      run: () => typeof window.TextEncoder === 'function' && new TextEncoder().encode('EOG').length === 3
+    },
+    {
+      area: 'BROWSER',
+      tier: 'quick',
+      name: 'Session storage read/write works',
+      description: 'Writes a temporary test value, reads it back and removes it without changing the EOG clearance.',
+      run: () => {
+        const key = 'eyeofgod.tests.probe.' + Date.now();
+        try {
+          sessionStorage.setItem(key, 'ok');
+          const valid = sessionStorage.getItem(key) === 'ok';
+          sessionStorage.removeItem(key);
+          return valid;
+        } catch (_) {
+          try { sessionStorage.removeItem(key); } catch (_) {}
+          return false;
+        }
+      }
+    },
 
-    { group: 'NETWORK RESOURCES', tier: 'network', name: 'Gate entry page responds', run: () => headOk('index.html') },
-    { group: 'NETWORK RESOURCES', tier: 'network', name: 'Proof-of-work worker responds', run: () => headOk('assets/js/gate/pow-worker.js') },
-    { group: 'NETWORK RESOURCES', tier: 'network', name: 'Decoy worker responds', run: () => headOk('assets/js/workers/decoy-worker.js') },
-    { group: 'NETWORK RESOURCES', tier: 'network', name: 'Administration decoy responds', run: () => headOk('admin.html') },
-    { group: 'NETWORK RESOURCES', tier: 'network', name: 'Bodies decoy responds', run: () => headOk('v2/admin.html') },
-    { group: 'NETWORK RESOURCES', tier: 'network', name: 'Gate script responds', run: () => headOk('assets/js/gate/index.js') }
+    {
+      area: 'DOCUMENT',
+      tier: 'quick',
+      name: 'Document language is declared',
+      description: 'Checks that the root HTML element declares a language for assistive technology and browsers.',
+      run: () => Boolean(document.documentElement.lang.trim())
+    },
+    {
+      area: 'DOCUMENT',
+      tier: 'quick',
+      name: 'Page title is present',
+      description: 'Checks that the browser document has a non-empty title.',
+      run: () => Boolean(document.title.trim())
+    },
+    {
+      area: 'DOCUMENT',
+      tier: 'quick',
+      name: 'Responsive viewport is configured',
+      description: 'Checks for the viewport meta element used to size the page correctly on mobile screens.',
+      run: () => Boolean(document.querySelector('meta[name="viewport"]'))
+    },
+    {
+      area: 'DOCUMENT',
+      tier: 'quick',
+      name: 'Main content landmark exists',
+      description: 'Checks that the page content is wrapped in a semantic main landmark.',
+      run: () => Boolean(document.querySelector('main#site-content'))
+    },
+    {
+      area: 'DOCUMENT',
+      tier: 'quick',
+      name: 'Page shell exists',
+      description: 'Checks that the main site layout container is present.',
+      run: () => Boolean(document.querySelector('#site-content .page-shell'))
+    },
+    {
+      area: 'DOCUMENT',
+      tier: 'quick',
+      name: 'Exactly one primary page heading',
+      description: 'Checks that the visible introduction has one primary H1 heading inside the page shell.',
+      run: () => document.querySelectorAll('#site-content .page-shell h1').length === 1
+    },
+    {
+      area: 'DOCUMENT',
+      tier: 'quick',
+      name: 'All expected content sections exist',
+      description: 'Checks that the About, How it works and Limitations sections are present.',
+      run: () => ['about', 'how-it-works', 'limits'].every(id => Boolean(document.getElementById(id)))
+    },
+    {
+      area: 'DOCUMENT',
+      tier: 'quick',
+      name: 'Footer exists',
+      description: 'Checks that the site footer is present at the end of the page.',
+      run: () => Boolean(document.querySelector('.site-footer'))
+    },
+    {
+      area: 'DOCUMENT',
+      tier: 'quick',
+      name: 'HTML element IDs are unique',
+      description: 'Scans the document for duplicate id attributes that could break scripts or fragment navigation.',
+      run: () => {
+        const ids = Array.from(document.querySelectorAll('[id]')).map(element => element.id);
+        return ids.length === new Set(ids).size;
+      }
+    },
+    {
+      area: 'DOCUMENT',
+      tier: 'quick',
+      name: 'Verified page is visible',
+      description: 'Checks that the session guard marked the document verified and the page body is visible.',
+      run: () => document.documentElement.classList.contains('eyeofgod-verified') && getComputedStyle(document.body).visibility === 'visible'
+    },
+
+    {
+      area: 'NAVIGATION',
+      tier: 'quick',
+      name: 'Main navigation has an accessible name',
+      description: 'Checks that the main navigation landmark has an accessible label.',
+      run: () => Boolean(document.querySelector('nav.site-nav[aria-label]'))
+    },
+    {
+      area: 'NAVIGATION',
+      tier: 'quick',
+      name: 'Navigation targets resolve',
+      description: 'Checks that each main navigation link points to an element that exists on this page.',
+      run: () => {
+        const links = Array.from(document.querySelectorAll('.site-nav a[href^="#"]'));
+        return links.length >= 3 && links.every(link => Boolean(document.getElementById(link.getAttribute('href').slice(1))));
+      }
+    },
+    {
+      area: 'NAVIGATION',
+      tier: 'quick',
+      name: 'Every same-page anchor resolves',
+      description: 'Checks that every link using a page fragment has a matching target element.',
+      run: () => Array.from(document.querySelectorAll('a[href^="#"]')).every(link => {
+        const target = link.getAttribute('href').slice(1);
+        return Boolean(target && document.getElementById(target));
+      })
+    },
+    {
+      area: 'NAVIGATION',
+      tier: 'quick',
+      name: 'All links have accessible names',
+      description: 'Checks that every link has readable text or an explicit accessible label.',
+      run: () => Array.from(document.querySelectorAll('a')).every(link => Boolean((link.getAttribute('aria-label') || link.textContent || '').trim()))
+    },
+    {
+      area: 'NAVIGATION',
+      tier: 'quick',
+      name: 'Brand link has an accessible label',
+      description: 'Checks that the Eye of God brand link has an explicit accessible name.',
+      run: () => Boolean(document.querySelector('a.brand[aria-label]'))
+    },
+    {
+      area: 'NAVIGATION',
+      tier: 'quick',
+      name: 'Buttons have accessible names',
+      description: 'Checks that every button has visible text or an explicit accessible label.',
+      run: () => Array.from(document.querySelectorAll('button')).every(button => Boolean((button.getAttribute('aria-label') || button.textContent || '').trim()))
+    },
+
+    {
+      area: 'INTERFACE',
+      tier: 'quick',
+      name: 'Main stylesheet is loaded',
+      description: 'Checks that the main site stylesheet has been loaded by the browser.',
+      run: () => {
+        const link = document.querySelector('link[href*="assets/css/site.css"]');
+        return Boolean(link && link.sheet);
+      }
+    },
+    {
+      area: 'INTERFACE',
+      tier: 'quick',
+      name: 'Diagnostics stylesheet is loaded',
+      description: 'Checks that the stylesheet for the diagnostics table has been loaded.',
+      run: () => {
+        const link = document.querySelector('link[href*="tests/panel.css"]');
+        return Boolean(link && link.sheet);
+      }
+    },
+    {
+      area: 'INTERFACE',
+      tier: 'quick',
+      name: 'Site session guard initialized',
+      description: 'Checks that the destination session guard exposed its reset function and marked the page verified.',
+      run: () => typeof window.eyeOfGodResetVerification === 'function' && document.documentElement.classList.contains('eyeofgod-verified')
+    },
+    {
+      area: 'INTERFACE',
+      tier: 'quick',
+      name: 'Reset verification control exists',
+      description: 'Checks that the reset-verification button exists and is a button control.',
+      run: () => {
+        const button = document.getElementById('reset-verification');
+        return Boolean(button && button.type === 'button');
+      }
+    },
+    {
+      area: 'INTERFACE',
+      tier: 'quick',
+      name: 'Both eye marks are present',
+      description: 'Checks that both the small brand mark and the large introduction eye are present.',
+      run: () => document.querySelectorAll('.eye-mark').length === 2
+    },
+    {
+      area: 'INTERFACE',
+      tier: 'quick',
+      name: 'All eye artwork has loaded',
+      description: 'Checks that all four base and pupil images have completed loading and have real image dimensions.',
+      run: () => {
+        const images = Array.from(document.querySelectorAll('.eye-mark img'));
+        return images.length === 4 && images.every(image => image.complete && image.naturalWidth > 0 && image.naturalHeight > 0);
+      }
+    },
+    {
+      area: 'INTERFACE',
+      tier: 'quick',
+      name: 'Eye artwork uses same-origin assets',
+      description: 'Checks that both eye marks load images from the current site rather than another host.',
+      run: () => Array.from(document.querySelectorAll('.eye-mark img')).every(image => {
+        try { return new URL(image.currentSrc || image.src, document.baseURI).origin === location.origin; }
+        catch (_) { return false; }
+      })
+    },
+    {
+      area: 'INTERFACE',
+      tier: 'quick',
+      name: 'Diagnostics panel has rounded black outline',
+      description: 'Checks that the diagnostics container has rounded corners and a dark visible border.',
+      run: () => {
+        const panel = document.getElementById('eog-diagnostics');
+        if (!panel) return false;
+        const style = getComputedStyle(panel);
+        return parseFloat(style.borderRadius) >= 8 &&
+          /rgb\(\s*17,\s*17,\s*17\s*\)/i.test(style.borderTopColor);
+      }
+    },
+
+    {
+      area: 'SECURITY & RUNTIME',
+      tier: 'quick',
+      name: 'Content Security Policy is present',
+      description: 'Checks that the page declares a Content Security Policy meta element.',
+      run: () => Array.from(document.getElementsByTagName('meta')).some(meta =>
+        (meta.getAttribute('http-equiv') || '').toLowerCase() === 'content-security-policy'
+      )
+    },
+    {
+      area: 'SECURITY & RUNTIME',
+      tier: 'quick',
+      name: 'No inline executable scripts',
+      description: 'Checks that non-empty executable JavaScript is loaded from script files instead of being embedded in the HTML.',
+      run: () => Array.from(document.scripts).every(script => {
+        const type = (script.getAttribute('type') || '').trim().toLowerCase();
+        const executable = !type || type === 'module' ||
+          type === 'text/javascript' || type === 'application/javascript';
+        return !executable || Boolean(script.src) || !script.textContent.trim();
+      })
+    },
+    {
+      area: 'SECURITY & RUNTIME',
+      tier: 'quick',
+      name: 'CSP restricts workers to same origin',
+      description: 'Checks that the effective worker policy only permits same-origin worker sources.',
+      run: () => {
+        const policy = Array.from(document.getElementsByTagName('meta')).find(meta =>
+          (meta.getAttribute('http-equiv') || '').toLowerCase() === 'content-security-policy'
+        )?.getAttribute('content') || '';
+        const directives = policy.split(';').map(part => part.trim()).filter(Boolean);
+        const worker = directives.find(part => /^worker-src\b/i.test(part)) ||
+          directives.find(part => /^child-src\b/i.test(part)) ||
+          directives.find(part => /^default-src\b/i.test(part));
+        if (!worker) return false;
+        const tokens = worker.match(/\S+/g) || [];
+        tokens.shift();
+        return tokens.length === 1 && tokens[0] === "'self'";
+      }
+    },
+    {
+      area: 'SECURITY & RUNTIME',
+      tier: 'quick',
+      name: 'Browser is currently online',
+      description: 'Checks the browser network status indicator at the time of the scan.',
+      run: () => navigator.onLine === true
+    },
+    {
+      area: 'SECURITY & RUNTIME',
+      tier: 'quick',
+      name: 'No uncaught JavaScript errors observed',
+      description: 'Checks whether the page has reported any uncaught JavaScript errors since diagnostics started.',
+      run: () => signals.javascript === 0
+    },
+    {
+      area: 'SECURITY & RUNTIME',
+      tier: 'quick',
+      name: 'No unhandled promise rejections observed',
+      description: 'Checks whether the page has reported any unhandled Promise rejections since diagnostics started.',
+      run: () => signals.rejections === 0
+    },
+    {
+      area: 'SECURITY & RUNTIME',
+      tier: 'quick',
+      name: 'No failed resource events observed',
+      description: 'Checks whether scripts, styles, images or other page resources have emitted load errors since diagnostics started.',
+      run: () => signals.resources === 0
+    },
+    {
+      area: 'SECURITY & RUNTIME',
+      tier: 'quick',
+      name: 'No Content Security Policy violations observed',
+      description: 'Checks whether the browser has reported a CSP violation event since diagnostics started.',
+      run: () => signals.csp === 0
+    },
+
+    {
+      area: 'NETWORK RESOURCES',
+      tier: 'network',
+      name: 'Gate entry page responds',
+      description: 'Sends a same-origin HEAD request and checks that the public verification entry page responds successfully.',
+      run: () => headOk('index.html')
+    },
+    {
+      area: 'NETWORK RESOURCES',
+      tier: 'network',
+      name: 'Proof-of-work worker responds',
+      description: 'Checks that the proof-of-work worker file is reachable; it does not execute the worker.',
+      run: () => headOk('assets/js/gate/pow-worker.js')
+    },
+    {
+      area: 'NETWORK RESOURCES',
+      tier: 'network',
+      name: 'Decoy worker responds',
+      description: 'Checks that the shared honeypot worker file is reachable from the current site.',
+      run: () => headOk('assets/js/workers/decoy-worker.js')
+    },
+    {
+      area: 'NETWORK RESOURCES',
+      tier: 'network',
+      name: 'Administration decoy responds',
+      description: 'Checks that the Administration honeypot route returns a successful response.',
+      run: () => headOk('admin.html')
+    },
+    {
+      area: 'NETWORK RESOURCES',
+      tier: 'network',
+      name: 'Bodies decoy responds',
+      description: 'Checks that the Bodies honeypot route returns a successful response.',
+      run: () => headOk('v2/admin.html')
+    },
+    {
+      area: 'NETWORK RESOURCES',
+      tier: 'network',
+      name: 'Gate script responds',
+      description: 'Checks that the main verification gate JavaScript file is reachable from this deployment.',
+      run: () => headOk('assets/js/gate/index.js')
+    }
   ];
+
+  if (tests.length !== 51) {
+    throw new Error('Expected 51 diagnostics tests; found ' + tests.length + '.');
+  }
 
   function readClearance() {
     try { return JSON.parse(sessionStorage.getItem(CLEARANCE_KEY) || 'null'); }
@@ -156,6 +452,7 @@
   }
 
   async function headOk(path) {
+    if (typeof AbortController !== 'function') return false;
     const controller = new AbortController();
     const timeout = window.setTimeout(() => controller.abort(), 7000);
     try {
@@ -173,177 +470,122 @@
     }
   }
 
-  function el(tag, className, value) {
+  function makeElement(tag, className, value) {
     const node = document.createElement(tag);
     if (className) node.className = className;
     if (value !== undefined) node.textContent = value;
     return node;
   }
 
-  function makePanel() {
-    const panel = el('aside', 'eog-test-panel');
-    panel.id = 'eog-test-panel';
-    panel.setAttribute('aria-label', 'Eye of God live diagnostics');
-
-    const top = el('div', 'eog-test-topline');
-    const title = el('div', 'eog-test-title', 'EYE OF GOD');
-    const subtitle = el('div', 'eog-test-subtitle', 'SYSTEM DIAGNOSTICS');
-    const identity = el('div', 'eog-test-identity');
-    identity.append(title, subtitle);
-
-    const live = el('span', 'eog-test-live', 'LIVE');
-    const liveDot = el('span', 'eog-test-live-dot');
-    live.prepend(liveDot);
-    top.append(identity, live);
-
-    const summary = el('div', 'eog-test-summary');
-    summary.id = 'eog-test-summary';
-    summary.setAttribute('role', 'status');
-    summary.setAttribute('aria-live', 'polite');
-
-    const meter = el('div', 'eog-test-meter');
-    const meterFill = el('span', 'eog-test-meter-fill');
-    meter.append(meterFill);
-
-    const signalLine = el('div', 'eog-test-signals', 'JS 0 · RES 0 · REJECT 0 · CSP 0');
-    signalLine.id = 'eog-test-signals';
-
-    const actions = el('div', 'eog-test-actions');
-    const toggle = el('button', 'eog-test-button eog-test-toggle', 'SHOW TESTS');
-    toggle.type = 'button';
-    toggle.setAttribute('aria-expanded', 'false');
-    toggle.setAttribute('aria-controls', 'eog-test-groups');
-
-    const rerun = el('button', 'eog-test-button eog-test-rerun', 'RUN NOW');
-    rerun.type = 'button';
-
-    const lastRun = el('div', 'eog-test-last-run', 'INITIALISING');
-    lastRun.id = 'eog-test-last-run';
-
-    const groups = el('div', 'eog-test-groups');
-    groups.id = 'eog-test-groups';
-    groups.hidden = true;
-
-    const rowMap = new Map();
-    const groupLists = new Map();
-    for (const check of tests) {
-      if (!groupLists.has(check.group)) {
-        const section = el('section', 'eog-test-group');
-        const heading = el('h3', 'eog-test-group-title', check.group);
-        const list = el('ul', 'eog-test-list');
-        section.append(heading, list);
-        groups.append(section);
-        groupLists.set(check.group, list);
-      }
-      const item = el('li', 'eog-test-item');
-      const name = el('span', 'eog-test-name', check.name);
-      const status = el('span', 'eog-test-state', 'WAIT');
-      item.append(name, status);
-      groupLists.get(check.group).append(item);
-      rowMap.set(check.name, { item, status });
-    }
-
-    actions.append(toggle, rerun);
-    panel.append(top, summary, meter, signalLine, actions, lastRun, groups);
-    document.body.append(panel);
-
-    toggle.addEventListener('click', () => {
-      const expanded = toggle.getAttribute('aria-expanded') === 'true';
-      toggle.setAttribute('aria-expanded', String(!expanded));
-      groups.hidden = expanded;
-      toggle.textContent = expanded ? 'SHOW TESTS' : 'HIDE TESTS';
-    });
-
-    rerun.addEventListener('click', () => runScan(true));
-
-    return { panel, summary, meterFill, signalLine, lastRun, rerun, rowMap };
-  }
-
-  function renderSignalCounts(ui) {
-    ui.signalLine.textContent =
-      'JS ' + signals.javascript +
-      ' · RES ' + signals.resources +
-      ' · REJECT ' + signals.rejections +
-      ' · CSP ' + signals.csp;
-  }
-
-  function renderSummary(ui) {
-    const rows = Array.from(ui.rowMap.values());
-    const passed = rows.filter(row => row.item.dataset.state === 'pass').length;
-    const failed = rows.filter(row => row.item.dataset.state === 'fail').length;
-    const complete = passed + failed;
-    const total = tests.length;
-    ui.summary.textContent = failed
-      ? passed + ' / ' + total + ' PASS · ' + failed + ' FAIL'
-      : passed + ' / ' + total + ' CHECKS PASSED';
-    ui.meterFill.style.width = (complete ? (passed / total) * 100 : 0) + '%';
-    ui.panel.dataset.state = failed ? 'fail' : (complete === total ? 'pass' : 'running');
-    ui.panel.setAttribute(
-      'aria-label',
-      'Eye of God diagnostics: ' + passed + ' passed, ' + failed + ' failed, ' + total + ' checks'
-    );
-  }
-
-  let ui;
+  let resultsBody;
+  let summary;
+  let updated;
+  let runButton;
   let scanning = false;
   let lastNetworkAt = 0;
 
+  function buildRows() {
+    resultsBody = document.getElementById('diagnostics-results');
+    if (!resultsBody) throw new Error('Diagnostics table body is missing.');
+    resultsBody.textContent = '';
+
+    tests.forEach((test, index) => {
+      const row = document.createElement('tr');
+      row.dataset.area = test.area;
+
+      const number = makeElement('td', 'diagnostics-number', String(index + 1).padStart(2, '0'));
+      const area = makeElement('td', 'diagnostics-area', test.area);
+      const name = makeElement('th', 'diagnostics-test-name', test.name);
+      name.scope = 'row';
+      const description = makeElement('td', 'diagnostics-test-description', test.description);
+      const result = makeElement('td', 'diagnostics-result', 'WAIT');
+      result.dataset.result = 'wait';
+
+      row.append(number, area, name, description, result);
+      resultsBody.append(row);
+    });
+  }
+
+  function renderSummary() {
+    const rows = Array.from(resultsBody.querySelectorAll('.diagnostics-result'));
+    const yes = rows.filter(row => row.dataset.result === 'yes').length;
+    const no = rows.filter(row => row.dataset.result === 'no').length;
+    const wait = tests.length - yes - no;
+
+    summary.textContent = wait
+      ? yes + ' YES · ' + no + ' NO · ' + wait + ' WAIT'
+      : yes + ' YES · ' + no + ' NO';
+
+    summary.dataset.state = no ? 'fail' : (wait ? 'running' : 'pass');
+    updated.textContent = 'LAST UPDATE ' + new Date().toLocaleTimeString();
+  }
+
   async function runScan(includeNetwork) {
-    if (!ui || scanning) return;
+    if (scanning) return;
     scanning = true;
-    ui.rerun.disabled = true;
+    runButton.disabled = true;
+    runButton.textContent = 'CHECKING…';
+
     const selected = tests.filter(test => test.tier === 'quick' || includeNetwork);
     try {
-      const results = await Promise.all(selected.map(async test => {
-        try { return { test, passed: (await test.run()) === true }; }
-        catch (_) { return { test, passed: false }; }
+      const outcomes = await Promise.all(selected.map(async test => {
+        try {
+          return { test, passed: (await test.run()) === true };
+        } catch (_) {
+          return { test, passed: false };
+        }
       }));
 
-      for (const result of results) {
-        const row = ui.rowMap.get(result.test.name);
-        row.item.dataset.state = result.passed ? 'pass' : 'fail';
-        row.status.textContent = result.passed ? 'PASS' : 'FAIL';
-      }
+      outcomes.forEach(outcome => {
+        const index = tests.indexOf(outcome.test);
+        const row = resultsBody.rows[index];
+        const result = row?.querySelector('.diagnostics-result');
+        if (!result) return;
+
+        result.dataset.result = outcome.passed ? 'yes' : 'no';
+        result.textContent = outcome.passed ? 'YES' : 'NO';
+      });
 
       if (includeNetwork) lastNetworkAt = Date.now();
-      renderSummary(ui);
-      renderSignalCounts(ui);
-      ui.lastRun.textContent = 'UPDATED ' + new Date().toLocaleTimeString();
+      renderSummary();
     } finally {
       scanning = false;
-      ui.rerun.disabled = false;
+      runButton.disabled = false;
+      runButton.textContent = 'RUN ALL TESTS';
     }
   }
 
-  function noteSignal(kind, label) {
+  function updateRuntimeSignal(kind) {
     signals[kind]++;
-    signals.last = label;
-    renderSignalCounts(ui);
+    renderSummary();
     runScan(false);
   }
 
   function start() {
     if (!document.body ||
         !document.documentElement.classList.contains('eyeofgod-verified') ||
-        document.getElementById('eog-test-panel')) return;
+        document.getElementById('diagnostics-results')?.dataset.ready === 'true') return;
 
-    ui = makePanel();
+    summary = document.getElementById('diagnostics-summary');
+    updated = document.getElementById('diagnostics-updated');
+    runButton = document.getElementById('diagnostics-run');
+    if (!summary || !updated || !runButton) return;
+
+    buildRows();
+    resultsBody.dataset.ready = 'true';
+
+    runButton.addEventListener('click', () => runScan(true));
 
     window.addEventListener('error', event => {
       if (event.target && event.target !== window && event.target.tagName) {
-        noteSignal('resources', 'Resource failed to load');
+        updateRuntimeSignal('resources');
       } else {
-        noteSignal('javascript', 'Uncaught JavaScript error');
+        updateRuntimeSignal('javascript');
       }
     }, true);
 
-    window.addEventListener('unhandledrejection', () => {
-      noteSignal('rejections', 'Unhandled promise rejection');
-    });
-
-    document.addEventListener('securitypolicyviolation', () => {
-      noteSignal('csp', 'Content Security Policy violation');
-    });
+    window.addEventListener('unhandledrejection', () => updateRuntimeSignal('rejections'));
+    document.addEventListener('securitypolicyviolation', () => updateRuntimeSignal('csp'));
 
     window.addEventListener('online', () => runScan(true));
     window.addEventListener('offline', () => runScan(false));

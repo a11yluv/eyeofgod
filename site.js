@@ -1,8 +1,8 @@
 (() => {
   'use strict';
 
-  const CLEARANCE_KEY = 'eyeofgod.clearance.v6';
-  const ASSESSMENT_KEY = 'eyeofgod.assessment.v2';
+  const CLEARANCE_KEY = 'eyeofgod.clearance.v7';
+  const ASSESSMENT_KEY = 'eyeofgod.assessment.v3';
 
   function readJson(key) {
     try {
@@ -21,13 +21,15 @@
       'eyeofgod.clearance.v3',
       'eyeofgod.clearance.v4',
       'eyeofgod.clearance.v5',
-      'eyeofgod.assessment.v1'
+      'eyeofgod.clearance.v6',
+      'eyeofgod.assessment.v1',
+      'eyeofgod.assessment.v2'
     ].forEach(key => sessionStorage.removeItem(key));
     location.replace(new URL('index.html', location.href).href);
   }
 
   const clearance = readJson(CLEARANCE_KEY);
-  if (!clearance || clearance.version !== 6 ||
+  if (!clearance || clearance.version !== 7 ||
       typeof clearance.proof !== 'string' ||
       !/^[a-f0-9]{64}$/i.test(clearance.proof)) {
     location.replace(new URL('index.html', location.href).href);

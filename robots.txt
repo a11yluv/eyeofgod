@@ -1,2 +1,4 @@
 User-agent: *
 Disallow: /
+# Dedicated crawler canary; a browser visit in this tab records a marker.
+Disallow: /bot-honeypot.html

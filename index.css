@@ -70,3 +70,24 @@ body {
 #eye.blink #pupil {
   visibility: hidden;
 }
+
+#noscript-warning {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: grid;
+  place-items: center;
+  padding: 28px;
+  background: #000;
+  color: #fff;
+  text-align: center;
+  font: 12px/1.7 monospace;
+}
+#crawler-honeypot {
+  position: absolute;
+  left: -10000px;
+  top: 0;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}

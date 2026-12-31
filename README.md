@@ -21,24 +21,22 @@ The standard profile is deliberately kept close to the previous v3 workload:
 
 The normal path therefore gets a modest increase, not the old four-times first-stage increase. Actual time varies by CPU, browser, memory availability, and chance.
 
-### Detectable CLI and automation browsers
+### CLI / Playwright tier
 
-A heavier profile is selected when the browser exposes signals such as navigator.webdriver, headless/automation user-agent strings, Playwright/Puppeteer/Selenium/Phantom globals, or a command-line HTTP client user-agent:
+The existing CLI profile is selected by weaker automation hints, never by privacy hardening alone:
 
-- 72 chained SHA-256 rounds per candidate.
-- 19 leading zero bits (1 in 524,288 expected candidates).
-- 128 MiB of memory (falls back to 64 MiB if allocation fails).
-- 4,194,304 memory-mixing accesses.
-- PBKDF2-HMAC-SHA-512 with 240,000 iterations.
-- 300,000 sequential 521-bit modular squarings.
+- Headless/automation user-agent strings.
+- Command-line HTTP client user-agent strings.
+- SwiftShader or llvmpipe together with zero outer window dimensions.
+- Synthetic click events where `event.isTrusted === false`.
 
-This is detection of exposed automation fingerprints, not a guarantee that every CLI-controlled browser is detected. A Playwright/Puppeteer setup can hide or patch its fingerprints; an ordinary browser with an unusual setup can also be misclassified. The browser score is a heuristic, not a probability or identity check.
+It keeps 72 chained SHA-256 rounds, a 19-bit target, 128 MiB of memory, 4,194,304 memory-mixing accesses, 240,000 PBKDF2 iterations, and 300,000 modular squarings. These signals are imperfect and do not establish identity.
 
 The rate display counts completed nonce candidates per second, not individual SHA-256 calls. Each candidate performs the profile's full sequential hash chain.
 
-### Shadowrealm (multiple strong automation signals)
+### Shadowrealm (explicit strong automation indicators)
 
-The shadowrealm profile is reserved for a compound fingerprint: at least one Playwright/Puppeteer/Selenium/Phantom-style browser marker **and** a separate webdriver, headless-user-agent, or command-line-user-agent signal. It uses approximately 30× the CLI profile's expected challenge workload: 19 leading zero bits plus a 16-bit tail threshold of 2,184 (about 30× the nonce search), 128 MiB memory, 125,829,120 memory-mixing accesses, 7,200,000 PBKDF2 iterations, and 9,000,000 modular squarings. It deliberately keeps the same minimal loading screen.
+The shadowrealm profile is selected only by at least one explicit strong indicator: `navigator.webdriver === true`, a CDP Error.stack serialization getter firing on `console.debug`, recognized automation-driver globals such as `$cdc_*`, `__playwright`, `__pw_manual` or Selenium/WebDriver globals, a same-tab visit to the robots.txt canary page, or a large `Date.now()` versus `performance.now()` discontinuity. It uses approximately 30× the CLI profile's expected challenge workload: 19 leading zero bits plus a 16-bit tail threshold of 2,184 (about 30× the nonce search), 128 MiB memory, 125,829,120 memory-mixing accesses, 7,200,000 PBKDF2 iterations, and 9,000,000 modular squarings. It deliberately keeps the same minimal loading screen.
 
 A browser cannot establish 100% human-versus-bot or AI identity from client-side signals. The compound fingerprint is a high-confidence automation match, not mathematical certainty; a patched automation browser can hide it, and a legitimate custom browser can expose it. The workload duration is hardware-dependent: 30× the CLI work does **not** guarantee exactly 10,000 seconds on every machine. This is also not server-enforced; the client can bypass it.
 
@@ -51,8 +49,9 @@ The main page independently recomputes the winning SHA-256 chain and checks the 
 After verification, the destination page can inspect:
 
 - window.eyeOfGodAssessment.automationRisk — heuristic score from 0 to 100.
-- window.eyeOfGodAssessment.signalQuality — limited, some, or several observed input types.
-- window.eyeOfGodAssessment.flags — browser automation markers and other observed signals.
+- window.eyeOfGodAssessment.strongSignals — high-confidence automation indicators.
+- window.eyeOfGodAssessment.weakerSignals — hints that select only the CLI tier.
+- window.eyeOfGodAssessment.signals — input-event counts, recorded only as context; inactivity does not raise the score.
 - window.eyeOfGodAssessment.identityEstablished — always false.
 
 The score is **not a percentage probability of being a bot or a human**. Browser automation can hide or spoof these signals, and assistive technology, privacy settings, mobile browsers, and unusual configurations can produce false positives. Do not use this score as identity verification or as the sole reason to deny a person access. It is a client-side friction signal only.
@@ -80,3 +79,18 @@ For protected content, use a server-side verifier or reverse proxy. It should is
 ## Publish
 
 In GitHub Settings → Pages, choose Deploy from a branch, select main, and select /(root). Edit the body of site.html to add your destination page. Keep its site.js script and the session guard intact.
+
+
+## Privacy-respecting automation classification
+
+The classifier deliberately does **not** use missing browser plugins, blocked WebRTC, canvas/WebGL fingerprint noise, timezone/language mismatch, Linux user agents, or a lack of mouse movement as automation signals. Input counts are recorded only as context; inactivity does not raise risk or change the challenge profile.
+
+Shadowrealm is selected by at least one explicit strong indicator: `navigator.webdriver === true`, an Error.stack getter fired by the CDP `console.debug` serialization probe, recognized driver globals (`$cdc_*`, Playwright/`__pw_manual`, Selenium/WebDriver and related names), a same-tab visit to `bot-honeypot.html`, or a large `Date.now()` versus `performance.now()` discontinuity.
+
+The CLI tier, not Shadowrealm, handles weaker hints: headless/automation user-agent strings, command-line user-agent strings, SwiftShader/llvmpipe together with zero outer window dimensions, and synthetic clicks where `event.isTrusted === false`. A synthetic click detected after the standard challenge begins restarts it at the CLI tier.
+
+The CDP probe can also fire when a person has browser DevTools attached. That means it is a high-confidence automation/debugging signal, not proof of a bot or AI. Browser-side checks cannot guarantee 100% identity.
+
+The robots.txt honeypot can only record a visit when a browser opens `bot-honeypot.html` in the same tab and executes its JavaScript. GitHub Pages does not expose request logs to page JavaScript, so an ordinary HTTP request to the path alone cannot be observed from the static page.
+
+When JavaScript is disabled, the gate displays a message asking the visitor to enable JavaScript for this domain. The calculation uses self-hosted scripts and does not load analytics or tracking scripts.

@@ -1,9 +1,10 @@
-(() => {
+(async () => {
   'use strict';
 
-  const CLEARANCE_KEY = 'eyeofgod.clearance.v6';
-  const ASSESSMENT_KEY = 'eyeofgod.assessment.v2';
-  const SALT = 'eyeofgod-pages-preview-v6';
+  const CLEARANCE_KEY = 'eyeofgod.clearance.v7';
+  const ASSESSMENT_KEY = 'eyeofgod.assessment.v3';
+  const HONEYPOT_KEY = 'eyeofgod.honeypot.v1';
+  const SALT = 'eyeofgod-pages-preview-v7';
   const gate = document.getElementById('gate');
   const bar = document.getElementById('bar');
   const progress = document.getElementById('progress');
@@ -12,16 +13,22 @@
   const pupil = document.getElementById('pupil');
   const encoder = new TextEncoder();
 
-  function removeLegacyState() {
-    [
-      'eyeofgod.clearance',
-      'eyeofgod.clearance.v2',
-      'eyeofgod.clearance.v3',
-      'eyeofgod.clearance.v4',
-      'eyeofgod.clearance.v5',
-      'eyeofgod.assessment.v1'
-    ].forEach(key => sessionStorage.removeItem(key));
-  }
+  const inputSignals = {
+    trustedPointerMoves: 0,
+    pointerDirectionChanges: 0,
+    trustedKeyEvents: 0,
+    trustedTouchEvents: 0,
+    trustedClicks: 0,
+    trustedScrollEvents: 0,
+    syntheticClicks: 0
+  };
+  const inputFlags = [];
+  let pupilTargetX = 0;
+  let pupilTargetY = 0;
+  let pupilX = 0;
+  let pupilY = 0;
+  let previousPointer = null;
+  let previousDirection = null;
 
   function readJson(key) {
     try {
@@ -31,138 +38,198 @@
     }
   }
 
+  function clearLegacySessions() {
+    [
+      'eyeofgod.clearance',
+      'eyeofgod.clearance.v2',
+      'eyeofgod.clearance.v3',
+      'eyeofgod.clearance.v4',
+      'eyeofgod.clearance.v5',
+      'eyeofgod.clearance.v6',
+      'eyeofgod.assessment.v1',
+      'eyeofgod.assessment.v2'
+    ].forEach(key => sessionStorage.removeItem(key));
+  }
+
   function enterSite() {
     location.replace(new URL('site.html', location.href).href);
   }
 
   try {
-    removeLegacyState();
+    const honeypotHit = sessionStorage.getItem(HONEYPOT_KEY) === '1';
+    sessionStorage.removeItem(HONEYPOT_KEY);
+    window.__eyeOfGodHoneypotHit = honeypotHit;
+    clearLegacySessions();
+
     const saved = readJson(CLEARANCE_KEY);
-    if (saved && saved.version === 6 && typeof saved.proof === 'string' && /^[a-f0-9]{64}$/i.test(saved.proof)) {
+    if (saved && saved.version === 7 && typeof saved.proof === 'string' &&
+        /^[a-f0-9]{64}$/i.test(saved.proof) && !honeypotHit) {
       enterSite();
       return;
     }
+    if (honeypotHit) {
+      sessionStorage.removeItem(CLEARANCE_KEY);
+      sessionStorage.removeItem(ASSESSMENT_KEY);
+    }
   } catch (error) {
     console.warn('Eye of God session storage is unavailable.', error);
+    window.__eyeOfGodHoneypotHit = false;
   }
 
-  function inspectAutomation() {
+  function inspectDriverGlobals() {
+    const names = Object.getOwnPropertyNames(window);
+    const exactAutomationGlobal = /^(?:__playwright|__pw_manual|__pwInitScripts|__selenium|__webdriver|__driver_|__fxdriver|_WEBDRIVER_ELEM_CACHE|ChromeDriver|__lastWatir|domAutomation)/i;
+    const cdcGlobal = /^\$cdc_[\w$]+/i;
+    return names.filter(name => exactAutomationGlobal.test(name) || cdcGlobal.test(name));
+  }
+
+  function inspectGpuProfile() {
+    try {
+      const canvas = document.createElement('canvas');
+      const gl = canvas.getContext('webgl') || canvas.getContext('experimental-webgl');
+      if (!gl) return { available: false, renderer: '', suspiciousHeadlessGpu: false };
+
+      const extension = gl.getExtension('WEBGL_debug_renderer_info');
+      if (!extension) return { available: true, renderer: '', suspiciousHeadlessGpu: false };
+
+      const renderer = String(gl.getParameter(extension.UNMASKED_RENDERER_WEBGL) || '');
+      const softwareRenderer = /SwiftShader|llvmpipe/i.test(renderer);
+      const zeroOuterSize = window.outerWidth === 0 && window.outerHeight === 0;
+
+      return {
+        available: true,
+        renderer: renderer,
+        suspiciousHeadlessGpu: softwareRenderer && zeroOuterSize
+      };
+    } catch (_) {
+      // Missing or blocked WebGL is normal for privacy-hardened browsers: never flag it.
+      return { available: false, renderer: '', suspiciousHeadlessGpu: false };
+    }
+  }
+
+  function inspectBrowser() {
     const ua = navigator.userAgent || '';
-    const flags = [];
+    const driverGlobals = inspectDriverGlobals();
     const webdriver = navigator.webdriver === true;
     const headlessUA = /HeadlessChrome|HeadlessFirefox|PhantomJS|SlimerJS|Puppeteer|Playwright|Selenium|WebDriver/i.test(ua);
     const commandLineUA = /curl|wget|httpie|python-requests|scrapy|lynx|w3m|links/i.test(ua);
-    const markerChecks = [
-      ['playwright-binding', () => '__playwright__binding__' in window],
-      ['playwright-init-scripts', () => '__pwInitScripts' in window],
-      ['playwright-global', () => 'playwright' in window || '_playwright' in window],
-      ['puppeteer-global', () => '__puppeteer_evaluation_script__' in window || 'puppeteer' in window],
-      ['selenium-global', () => Object.keys(window).some(key => /^(__webdriver|__selenium|__driver_evaluate|__fxdriver)/i.test(key))],
-      ['phantom-global', () => 'callPhantom' in window || '_phantom' in window],
-      ['browser-automation-global', () => 'domAutomation' in window || 'domAutomationController' in window]
-    ];
-
-    if (webdriver) flags.push('navigator.webdriver');
-    if (headlessUA) flags.push('headless-or-automation-user-agent');
-    if (commandLineUA) flags.push('command-line-user-agent');
-
-    markerChecks.forEach(([name, check]) => {
-      try {
-        if (check()) flags.push(name);
-      } catch (_) {
-        // A missing or guarded browser property is not by itself proof of automation.
-      }
-    });
-
-    const automationMarker = flags.some(flag =>
-      !['navigator.webdriver', 'headless-or-automation-user-agent', 'command-line-user-agent'].includes(flag)
-    );
-    const cliAutomation = webdriver || headlessUA || commandLineUA || automationMarker;
-    // Shadowrealm requires two distinct signal classes: an automation marker plus a
-    // browser/UA automation flag. This is a high-confidence fingerprint match, not certainty.
-    const shadowRealm = automationMarker && (webdriver || headlessUA || commandLineUA);
-    let risk = 0;
-    if (webdriver) risk += 55;
-    if (headlessUA) risk += 40;
-    if (commandLineUA) risk += 60;
-    if (automationMarker) risk += 55;
-    risk = Math.min(100, risk);
+    const gpu = inspectGpuProfile();
+    const honeypotHit = window.__eyeOfGodHoneypotHit === true;
 
     return {
       webdriver: webdriver,
+      driverGlobals: driverGlobals,
       headlessUserAgent: headlessUA,
-      commandLineUA: commandLineUA,
-      automationMarker: automationMarker,
-      cliAutomation: cliAutomation,
-      shadowRealm: shadowRealm,
-      markers: flags,
-      initialRisk: risk
+      commandLineUserAgent: commandLineUA,
+      gpu: gpu,
+      honeypotHit: honeypotHit
     };
   }
 
-  const initialSignals = inspectAutomation();
-  // Distinct automation fingerprints receive the shadowrealm profile; ordinary CLI/headless
-  // fingerprints receive the CLI profile; everyone else gets the light standard profile.
-  const elevatedChallenge = initialSignals.cliAutomation;
-  const shadowRealmChallenge = initialSignals.shadowRealm;
-  const challengeProfile = shadowRealmChallenge ? 'shadowrealm' : (elevatedChallenge ? 'cli' : 'standard');
-  const profileSettings = shadowRealmChallenge ? {
-    chainRounds: 72,
-    difficultyBits: 19,
-    tailThreshold: 2184,
-    memoryMiB: 128,
-    memoryMixRounds: 122880,
-    accessesPerRound: 1024,
-    pbkdf2Iterations: 7200000,
-    modularSteps: 9000000,
-    expectedCandidates: Math.ceil(524288 * (65536 / 2184))
-  } : elevatedChallenge ? {
-    chainRounds: 72,
-    difficultyBits: 19,
-    tailThreshold: 0,
-    memoryMiB: 128,
-    memoryMixRounds: 4096,
-    accessesPerRound: 1024,
-    pbkdf2Iterations: 240000,
-    modularSteps: 300000,
-    expectedCandidates: 524288
-  } : {
-    chainRounds: 40,
-    difficultyBits: 16,
-    tailThreshold: 60000,
-    memoryMiB: 80,
-    memoryMixRounds: 2500,
-    accessesPerRound: 1024,
-    pbkdf2Iterations: 150000,
-    modularSteps: 180000,
-    expectedCandidates: Math.ceil(65536 * (65536 / 60000))
-  };
-  const CHAIN_ROUNDS = profileSettings.chainRounds;
-  const difficultyBits = profileSettings.difficultyBits;
+  async function detectCDPSerializationLeak() {
+    if (typeof console === 'undefined' || typeof console.debug !== 'function') return false;
+
+    let stackGetterFired = false;
+    const probe = new Error('Eye of God CDP serialization probe');
+    try {
+      Object.defineProperty(probe, 'stack', {
+        configurable: true,
+        get() {
+          stackGetterFired = true;
+          return 'Eye of God probe stack';
+        }
+      });
+      console.debug(probe);
+      await new Promise(resolve => window.setTimeout(resolve, 120));
+    } catch (_) {
+      return false;
+    }
+    return stackGetterFired;
+  }
+
+  async function detectVirtualTimeTampering() {
+    const wallStart = Date.now();
+    const monotonicStart = performance.now();
+    await new Promise(resolve => window.setTimeout(resolve, 600));
+    const wallElapsed = Date.now() - wallStart;
+    const monotonicElapsed = performance.now() - monotonicStart;
+
+    // Require a large discontinuity; timezone and locale differences do not affect Date.now().
+    return !Number.isFinite(wallElapsed) || !Number.isFinite(monotonicElapsed) ||
+      Math.abs(wallElapsed - monotonicElapsed) > 2000;
+  }
+
+  function makeProfile(profile) {
+    if (profile === 'shadowrealm') {
+      return {
+        chainRounds: 72,
+        difficultyBits: 19,
+        tailThreshold: 2184,
+        memoryMiB: 128,
+        memoryMixRounds: 122880,
+        accessesPerRound: 1024,
+        pbkdf2Iterations: 7200000,
+        modularSteps: 9000000,
+        expectedCandidates: Math.ceil(524288 * (65536 / 2184))
+      };
+    }
+    if (profile === 'cli') {
+      return {
+        chainRounds: 72,
+        difficultyBits: 19,
+        tailThreshold: 0,
+        memoryMiB: 128,
+        memoryMixRounds: 4096,
+        accessesPerRound: 1024,
+        pbkdf2Iterations: 240000,
+        modularSteps: 300000,
+        expectedCandidates: 524288
+      };
+    }
+    return {
+      chainRounds: 40,
+      difficultyBits: 16,
+      tailThreshold: 60000,
+      memoryMiB: 80,
+      memoryMixRounds: 2500,
+      accessesPerRound: 1024,
+      pbkdf2Iterations: 150000,
+      modularSteps: 180000,
+      expectedCandidates: Math.ceil(65536 * (65536 / 60000))
+    };
+  }
+
+  function hasLeadingZeroBits(bytes, bits) {
+    const completeBytes = Math.floor(bits / 8);
+    const remainingBits = bits % 8;
+    for (let index = 0; index < completeBytes; index++) {
+      if (bytes[index] !== 0) return false;
+    }
+    if (remainingBits > 0) {
+      const mask = (0xff << (8 - remainingBits)) & 0xff;
+      if ((bytes[completeBytes] & mask) !== 0) return false;
+    }
+    return true;
+  }
+
+  let challengeProfile = 'standard';
+  let profileSettings = makeProfile(challengeProfile);
+  let shadowRealmSignalMatch = false;
+  let signalFlags = [];
+  let workers = [];
+  let remainingWorker = null;
   const cores = Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 2) - 1));
   const nonce = Array.from(crypto.getRandomValues(new Uint8Array(32)))
     .map(value => value.toString(16).padStart(2, '0')).join('');
-  const workerUrl = new URL('pow-worker.js?v=6', location.href);
-  const workers = [];
-  const startedAt = performance.now();
+  const workerUrl = new URL('pow-worker.js?v=7', location.href);
+  let classificationReady = false;
+  let currentBrowserSignals = null;
+  let activeRun = 0;
   let stageOneFinishedAt = 0;
+  let startedAt = performance.now();
   let candidateCount = 0;
   let stageOneDone = false;
   let candidatePending = false;
-  let pupilTargetX = 0;
-  let pupilTargetY = 0;
-  let pupilX = 0;
-  let pupilY = 0;
-  let previousPointer = null;
-  let previousDirection = null;
-  const inputSignals = {
-    trustedPointerMoves: 0,
-    pointerDirectionChanges: 0,
-    trustedKeyEvents: 0,
-    trustedTouchEvents: 0,
-    trustedClicks: 0,
-    trustedScrollEvents: 0
-  };
 
   function setProgress(value) {
     const amount = Math.max(0, Math.min(100, value));
@@ -177,30 +244,17 @@
     rate.textContent = (count / seconds / 1000).toFixed(1) + ' kH/s';
   }
 
-  function hasLeadingZeroBits(bytes, bits) {
-    const completeBytes = Math.floor(bits / 8);
-    const remainingBits = bits % 8;
-    for (let i = 0; i < completeBytes; i++) {
-      if (bytes[i] !== 0) return false;
-    }
-    if (remainingBits > 0) {
-      const mask = (0xff << (8 - remainingBits)) & 0xff;
-      if ((bytes[completeBytes] & mask) !== 0) return false;
-    }
-    return true;
-  }
-
   function meetsChallengeTarget(bytes) {
-    if (shadowRealmChallenge) {
+    if (challengeProfile === 'shadowrealm') {
       const shadowTail = (bytes[3] << 8) | bytes[4];
       return hasLeadingZeroBits(bytes, 19) && shadowTail < profileSettings.tailThreshold;
     }
-    if (elevatedChallenge) return hasLeadingZeroBits(bytes, 19);
+    if (challengeProfile === 'cli') return hasLeadingZeroBits(bytes, 19);
     const partialTarget = (bytes[2] << 8) | bytes[3];
     return hasLeadingZeroBits(bytes, 16) && partialTarget < profileSettings.tailThreshold;
   }
 
-  async function independentlyVerify(candidate) {
+  async function independentlyVerify(candidate, rounds) {
     if (!Number.isSafeInteger(candidate.counter) || candidate.counter < 0) return false;
     if (typeof candidate.hash !== 'string' || !/^[a-f0-9]{64}$/i.test(candidate.hash)) return false;
 
@@ -209,7 +263,7 @@
       encoder.encode(SALT + '|' + nonce + '|' + String(candidate.counter))
     ));
 
-    for (let round = 1; round < CHAIN_ROUNDS; round++) {
+    for (let round = 1; round < rounds; round++) {
       const input = new Uint8Array(36);
       input.set(digest, 0);
       new DataView(input.buffer).setUint32(32, round, false);
@@ -221,68 +275,35 @@
     return actualHash === candidate.hash.toLowerCase() && meetsChallengeTarget(digest);
   }
 
-  function makeAssessment() {
-    const flags = initialSignals.markers.slice();
-    let risk = initialSignals.initialRisk;
-    const trustedKinds = [
-      inputSignals.trustedPointerMoves >= 3,
-      inputSignals.trustedKeyEvents > 0,
-      inputSignals.trustedTouchEvents > 0,
-      inputSignals.trustedClicks > 0,
-      inputSignals.trustedScrollEvents > 0
-    ].filter(Boolean).length;
-
-    if (trustedKinds === 0) {
-      risk += 10;
-      flags.push('no-trusted-input-observed');
-    }
-    if (inputSignals.trustedPointerMoves >= 8 && inputSignals.pointerDirectionChanges >= 2) {
-      risk -= 5;
-      flags.push('varied-pointer-input-observed');
-    }
-    if (trustedKinds >= 2) risk -= 5;
-    risk = Math.max(0, Math.min(100, Math.round(risk)));
-
-    let signalQuality = 'limited';
-    if (trustedKinds >= 2) signalQuality = 'some';
-    if (trustedKinds >= 3) signalQuality = 'several';
-
+  function makeAssessment(browserSignals) {
+    const risk = challengeProfile === 'shadowrealm' ? 100 :
+      (challengeProfile === 'cli' ? 70 : 0);
     return {
-      version: 2,
+      version: 3,
       kind: 'client-side-automation-risk-heuristic',
       automationRisk: risk,
       scoreMeaning: 'heuristic score, not a human probability or identity result',
       identityEstablished: false,
-      signalQuality: signalQuality,
       challengeProfile: challengeProfile,
-      shadowRealmSignalMatch: shadowRealmChallenge,
-      challenge: {
-        difficultyBits: difficultyBits,
-        tailThreshold: profileSettings.tailThreshold,
-        chainRounds: CHAIN_ROUNDS,
-        memoryMiB: profileSettings.memoryMiB,
-        memoryMixRounds: profileSettings.memoryMixRounds,
-        pbkdf2Iterations: profileSettings.pbkdf2Iterations,
-        modularSteps: profileSettings.modularSteps,
-        workerCount: cores
-      },
-      flags: Array.from(new Set(flags)),
+      shadowRealmSignalMatch: shadowRealmSignalMatch,
+      strongSignals: signalFlags.slice(),
+      weakerSignals: browserSignals.weakerSignals.slice(),
+      gpuRenderer: browserSignals.gpu.renderer || null,
       signals: { ...inputSignals },
-      webdriver: initialSignals.webdriver,
-      headlessUserAgent: initialSignals.headlessUserAgent,
       assessedAt: new Date().toISOString()
     };
   }
 
-  async function independentlyVerifyFinal(result) {
+  async function independentlyVerifyFinal(result, salt, challenge) {
     if (typeof result.stageTwoHash !== 'string' ||
         !/^[a-f0-9]{128}$/i.test(result.stageTwoHash) ||
         typeof result.finalValueHex !== 'string' ||
         !/^[a-f0-9]+$/i.test(result.finalValueHex)) return false;
+
     const expected = new Uint8Array(await crypto.subtle.digest(
       'SHA-256',
       encoder.encode(
-        SALT + '|' + nonce + '|' + result.stageOneHash + '|' +
+        salt + '|' + challenge + '|' + result.stageOneHash + '|' +
         result.stageTwoHash + '|' + result.finalValueHex
       )
     ));
@@ -291,18 +312,18 @@
     return expectedHex === String(result.proof || '').toLowerCase();
   }
 
-  function finish(result) {
-    const assessment = makeAssessment();
+  function finish(result, browserSignals) {
+    const assessment = makeAssessment(browserSignals);
     const clearance = {
-      version: 6,
+      version: 7,
       profile: challengeProfile,
       proof: result.proof,
       challenge: nonce,
       stageOneCounter: result.stageOneCounter,
       stageOneHash: result.stageOneHash,
-      difficultyBits: difficultyBits,
+      difficultyBits: profileSettings.difficultyBits,
       tailThreshold: profileSettings.tailThreshold,
-      chainRounds: CHAIN_ROUNDS,
+      chainRounds: profileSettings.chainRounds,
       completedAt: new Date().toISOString()
     };
 
@@ -319,45 +340,81 @@
     enterSite();
   }
 
-  function startRemaining(candidate) {
-    if (stageOneDone) return;
+  function stopCurrentWork() {
+    activeRun++;
+    workers.forEach(worker => worker.terminate());
+    workers = [];
+    if (remainingWorker) {
+      remainingWorker.terminate();
+      remainingWorker = null;
+    }
+  }
+
+  function upgradeToCli() {
+    if (challengeProfile !== 'standard') return;
+    challengeProfile = 'cli';
+    profileSettings = makeProfile('cli');
+    if (currentBrowserSignals && !currentBrowserSignals.weakerSignals.includes('synthetic untrusted click events')) {
+      currentBrowserSignals.weakerSignals.push('synthetic untrusted click events');
+    }
+    stopCurrentWork();
+    stageOneFinishedAt = 0;
+    startedAt = performance.now();
+    candidateCount = 0;
+    stageOneDone = false;
+    candidatePending = false;
+    setProgress(0);
+    if (classificationReady && currentBrowserSignals) startChallenge(currentBrowserSignals);
+  }
+
+  function startRemaining(candidate, runId, browserSignals) {
+    if (stageOneDone || runId !== activeRun) return;
     stageOneDone = true;
     stageOneFinishedAt = performance.now();
     candidateCount += candidate.count || 0;
     setRate(candidateCount);
     workers.forEach(worker => worker.terminate());
-    workers.length = 0;
+    workers = [];
     setProgress(35);
 
     const worker = new Worker(workerUrl);
+    remainingWorker = worker;
     worker.onmessage = event => {
+      if (runId !== activeRun) return;
       const message = event.data;
-      if (message.type === 'progress') setProgress(35 + message.progress * 0.65);
+      if (message.type === 'progress') setProgress(35 + message.progress * .65);
       if (message.type === 'done') {
-        independentlyVerifyFinal(message).then(valid => {
+        independentlyVerifyFinal(message, SALT, nonce).then(valid => {
+          if (runId !== activeRun) return;
           if (!valid) {
             rate.textContent = 'FINAL VERIFY ERROR';
             worker.terminate();
+            remainingWorker = null;
             return;
           }
-          finish(message);
+          finish(message, browserSignals);
           worker.terminate();
+          remainingWorker = null;
         }).catch(error => {
           console.error('Final proof verification failed.', error);
           rate.textContent = 'FINAL VERIFY ERROR';
           worker.terminate();
+          remainingWorker = null;
         });
       }
       if (message.type === 'error') {
         console.error('Eye of God workload failed:', message.message);
         rate.textContent = 'WORK ERROR';
         worker.terminate();
+        remainingWorker = null;
       }
     };
     worker.onerror = event => {
-      console.error('Eye of God worker failed:', event.message);
+      if (runId !== activeRun) return;
+      console.error('Eye of God workload worker failed:', event.message);
       rate.textContent = 'WORK ERROR';
       worker.terminate();
+      remainingWorker = null;
     };
     worker.postMessage({
       mode: 'remaining',
@@ -365,12 +422,67 @@
       nonce: nonce,
       stageOneHash: candidate.hash,
       stageOneCounter: candidate.counter,
-      difficultyBits: difficultyBits,
+      difficultyBits: profileSettings.difficultyBits,
       profile: challengeProfile
     });
   }
 
-  function pointerMove(event) {
+  async function startChallenge(browserSignals) {
+    const runId = ++activeRun;
+    for (let index = 0; index < cores; index++) {
+      const worker = new Worker(workerUrl);
+      workers.push(worker);
+      worker.onmessage = async event => {
+        if (runId !== activeRun) return;
+        const message = event.data;
+        if (message.type === 'hashes') {
+          candidateCount += message.count;
+          setRate(candidateCount);
+          setProgress(Math.min(34,
+            (candidateCount / profileSettings.expectedCandidates) * 34));
+        }
+        if (message.type === 'found' && !stageOneDone && !candidatePending) {
+          candidatePending = true;
+          candidateCount += message.count || 0;
+          setRate(candidateCount);
+          try {
+            const rounds = profileSettings.chainRounds;
+            const verified = await independentlyVerify(message, rounds);
+            if (runId !== activeRun) return;
+            if (!verified) {
+              rate.textContent = 'VERIFY ERROR';
+              workers.forEach(active => active.terminate());
+              return;
+            }
+            startRemaining(message, runId, browserSignals);
+          } catch (error) {
+            if (runId !== activeRun) return;
+            console.error('Independent proof verification failed.', error);
+            rate.textContent = 'VERIFY ERROR';
+            workers.forEach(active => active.terminate());
+          }
+        }
+      };
+      worker.onerror = event => {
+        if (runId !== activeRun) return;
+        console.error('Eye of God proof worker failed:', event.message);
+        rate.textContent = 'WORK ERROR';
+        workers.forEach(active => active.terminate());
+      };
+      worker.postMessage({
+        mode: 'pow',
+        salt: SALT,
+        nonce: nonce,
+        worker: index,
+        workers: cores,
+        chainRounds: profileSettings.chainRounds,
+        difficultyBits: profileSettings.difficultyBits,
+        profile: challengeProfile
+      });
+    }
+  }
+
+  window.addEventListener('pointermove', event => {
     const rect = eye.getBoundingClientRect();
     const nx = (event.clientX - (rect.left + rect.width / 2)) / (rect.width / 2);
     const ny = (event.clientY - (rect.top + rect.height / 2)) / (rect.height / 2);
@@ -397,24 +509,28 @@
       }
       previousPointer = point;
     }
-  }
+  }, { passive: true });
 
-  window.addEventListener('pointermove', pointerMove, { passive: true });
   window.addEventListener('keydown', event => {
     if (event.isTrusted) inputSignals.trustedKeyEvents++;
   }, { passive: true });
   window.addEventListener('touchstart', event => {
     if (event.isTrusted) inputSignals.trustedTouchEvents++;
   }, { passive: true });
-  window.addEventListener('click', event => {
-    if (event.isTrusted) inputSignals.trustedClicks++;
-  }, { passive: true });
   window.addEventListener('scroll', event => {
     if (event.isTrusted) inputSignals.trustedScrollEvents++;
   }, { passive: true });
+  window.addEventListener('click', event => {
+    if (event.isTrusted) {
+      inputSignals.trustedClicks++;
+    } else {
+      inputSignals.syntheticClicks++;
+      inputFlags.push('synthetic-click-event');
+      upgradeToCli();
+    }
+  }, { capture: true, passive: true });
 
-  // Update the pupil in discrete 10–20 FPS steps. It only moves toward the pointer;
-  // there is no idle random teleport or smooth interpolation.
+  // Update the pupil in discrete 10–20 FPS steps; no idle cursor jumps.
   function schedulePupilStep() {
     const fps = 10 + Math.random() * 10;
     window.setTimeout(() => {
@@ -426,8 +542,7 @@
   }
   schedulePupilStep();
 
-  // Each random interval has a 43% blink chance. The squint lasts exactly one
-  // painted frame, with the pupil hidden during that frame.
+  // Keep the one-frame blink effect unchanged.
   function scheduleBlink() {
     window.setTimeout(() => {
       if (Math.random() < 0.43) {
@@ -443,53 +558,55 @@
   }
   scheduleBlink();
 
-  async function startChallenge() {
-    for (let index = 0; index < cores; index++) {
-      const worker = new Worker(workerUrl);
-      workers.push(worker);
-      worker.onmessage = async event => {
-        const message = event.data;
-        if (message.type === 'hashes') {
-          candidateCount += message.count;
-          setRate(candidateCount);
-          setProgress(Math.min(34, (candidateCount / profileSettings.expectedCandidates) * 34));
-        }
-        if (message.type === 'found' && !stageOneDone && !candidatePending) {
-          candidatePending = true;
-          candidateCount += message.count || 0;
-          setRate(candidateCount);
-          try {
-            const verified = await independentlyVerify(message);
-            if (!verified) {
-              rate.textContent = 'VERIFY ERROR';
-              workers.forEach(active => active.terminate());
-              return;
-            }
-            startRemaining(message);
-          } catch (error) {
-            console.error('Independent proof verification failed.', error);
-            rate.textContent = 'VERIFY ERROR';
-            workers.forEach(active => active.terminate());
-          }
-        }
-      };
-      worker.onerror = event => {
-        console.error('Eye of God proof worker failed:', event.message);
-        rate.textContent = 'WORK ERROR';
-        workers.forEach(active => active.terminate());
-      };
-      worker.postMessage({
-        mode: 'pow',
-        salt: SALT,
-        nonce: nonce,
-        worker: index,
-        workers: cores,
-        chainRounds: CHAIN_ROUNDS,
-        difficultyBits: difficultyBits,
-        profile: challengeProfile
-      });
-    }
-  }
+  const browserSignals = inspectBrowser();
+  const [cdpLeak, virtualTimeTampering] = await Promise.all([
+    detectCDPSerializationLeak(),
+    detectVirtualTimeTampering()
+  ]);
 
-  startChallenge();
-})(); 
+  const strongSignals = [];
+  if (browserSignals.webdriver) strongSignals.push('navigator.webdriver === true');
+  if (cdpLeak) strongSignals.push('CDP Error.stack serialization getter');
+  if (browserSignals.driverGlobals.length) {
+    strongSignals.push('automation driver globals: ' + browserSignals.driverGlobals.join(', '));
+  }
+  if (browserSignals.honeypotHit) strongSignals.push('robots.txt honeypot page visited');
+  if (virtualTimeTampering) strongSignals.push('Date.now/performance.now virtual-time mismatch');
+
+  const weakerSignals = [];
+  if (browserSignals.headlessUserAgent) weakerSignals.push('headless/automation user-agent');
+  if (browserSignals.commandLineUserAgent) weakerSignals.push('command-line user-agent');
+  if (browserSignals.gpu.suspiciousHeadlessGpu) {
+    weakerSignals.push('SwiftShader/llvmpipe plus zero outer window size');
+  }
+  if (inputSignals.syntheticClicks > 0) weakerSignals.push('synthetic untrusted click events');
+
+  shadowRealmSignalMatch = strongSignals.length > 0;
+  signalFlags = strongSignals.slice();
+  if (shadowRealmSignalMatch) {
+    challengeProfile = 'shadowrealm';
+  } else if (weakerSignals.length > 0) {
+    challengeProfile = 'cli';
+  } else {
+    challengeProfile = 'standard';
+  }
+  profileSettings = makeProfile(challengeProfile);
+
+  const finalSignals = {
+    strongSignals: strongSignals,
+    weakerSignals: weakerSignals,
+    gpu: browserSignals.gpu
+  };
+
+  // If a synthetic click occurs after the page has begun its normal challenge,
+  // restart once with the CLI profile. It never escalates a visitor to Shadowrealm.
+  if (inputSignals.syntheticClicks > 0 && challengeProfile === 'standard') {
+    challengeProfile = 'cli';
+    profileSettings = makeProfile('cli');
+  }
+  startChallenge(finalSignals);
+})().catch(error => {
+  console.error('Eye of God initialization failed:', error);
+  const rate = document.getElementById('rate');
+  if (rate) rate.textContent = 'INIT ERROR';
+});

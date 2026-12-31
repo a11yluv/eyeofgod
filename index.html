@@ -1,35 +1,141 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title></title>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title></title>
 <style>
-:root{color-scheme:dark;background:#000}*{box-sizing:border-box}html,body{margin:0;min-height:100%;background:#000;color:#fff}body{min-height:100svh;font:12px/1 monospace}
-#gate{min-height:100svh;display:grid;place-content:center;justify-items:center;gap:30px}
-#eye{position:relative;width:min(512px,88vw);aspect-ratio:1;transform:scaleY(var(--open,.9));transform-origin:center}
-#eye img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;user-select:none;pointer-events:none}
-#pupil{will-change:transform}#readout{width:min(180px,48vw);display:grid;gap:10px;justify-items:center}
-#bar{width:100%;height:2px;background:#242424;overflow:hidden}#progress{width:0;height:100%;background:#fff}
-#rate{white-space:nowrap}#site{display:none;position:fixed;inset:0;width:100%;height:100%;border:0;background:#000}
-</style></head><body>
-<main id="gate" aria-label="Verification">
-<div id="eye"><img src="NEW%20PROJECT.PNG" alt="" draggable="false"><img id="pupil" src="NEW%20PROJECT%20(1).PNG" alt="" draggable="false"></div>
-<div id="readout"><div id="bar" role="progressbar" aria-label="Progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="progress"></div></div><div id="rate">0.0 kH/s</div></div>
-</main><iframe id="site" title=""></iframe>
+  :root { color-scheme: dark; background: #000; }
+  * { box-sizing: border-box; }
+  html, body { width: 100%; min-height: 100%; margin: 0; background: #000; }
+  body { min-height: 100svh; color: #fff; font: 12px/1 monospace; }
+  #gate { min-height: 100svh; display: grid; place-content: center; justify-items: center; gap: 30px; }
+  #eye { position: relative; width: min(512px, 88vw); aspect-ratio: 1; transform: scaleY(var(--open, .9)); transform-origin: center; }
+  #eye img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: contain; image-rendering: pixelated; user-select: none; pointer-events: none; }
+  #pupil { will-change: transform; }
+  #readout { width: min(180px, 48vw); display: grid; gap: 10px; justify-items: center; }
+  #bar { width: 100%; height: 2px; background: #242424; overflow: hidden; }
+  #progress { width: 0%; height: 100%; background: #fff; }
+  #rate { color: #fff; white-space: nowrap; }
+  #site { display: none; position: fixed; inset: 0; width: 100%; height: 100%; border: 0; background: #000; }
+</style>
+</head>
+<body>
+  <main id="gate" aria-label="Verification">
+    <div id="eye">
+      <img src="eye-base.png" alt="" draggable="false">
+      <img id="pupil" src="eye-pupil.png" alt="" draggable="false">
+    </div>
+    <div id="readout">
+      <div id="bar" role="progressbar" aria-label="Progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="progress"></div></div>
+      <div id="rate">0.0 kH/s</div>
+    </div>
+  </main>
+  <iframe id="site" title=""></iframe>
 <script>
-(()=>{'use strict';
-const tokenKey='eyeofgod.clearance',gate=document.getElementById('gate'),frame=document.getElementById('site'),bar=document.getElementById('bar'),progress=document.getElementById('progress'),rate=document.getElementById('rate'),eye=document.getElementById('eye'),pupil=document.getElementById('pupil');
-function enter(){gate.remove();frame.style.display='block';frame.src=new URL('site.html',location.href).href}
-if(sessionStorage.getItem(tokenKey)){enter();return}
-const payload='151b1152060d100c0549010f5411041202170f4c051b13490d051b0a041754060e4c1d0603';
-const key=String.fromCharCode(...[97,115,116,114,97,108,100,105,118,105,110,105,116,121]);
-const salt=new TextDecoder().decode(new Uint8Array(payload.match(/../g).map((v,i)=>parseInt(v,16)^key.charCodeAt(i%key.length))));
-const nonce=[...crypto.getRandomValues(new Uint8Array(16))].map(v=>v.toString(16).padStart(2,'0')).join('');
-const workerURL=new URL('pow-worker.js',location.href),count=Math.max(1,Math.min(4,(navigator.hardwareConcurrency||2)-1)),workers=[];
-let hashes=0,started=performance.now(),startedNext=false,targetX=0,targetY=0,x=0,y=0,lastMove=0,nextTwitch=performance.now()+1800;
-function setProgress(v){v=Math.max(0,Math.min(100,v));progress.style.width=v+'%';bar.setAttribute('aria-valuenow',String(Math.round(v)));eye.style.setProperty('--open',String(.9+.1*v/100))}
-function showRate(){rate.textContent=(hashes/Math.max(.001,(performance.now()-started)/1000)/1000).toFixed(1)+' kH/s'}
-function finish(proof){sessionStorage.setItem(tokenKey,proof);enter()}
-function continueWork(hash){if(startedNext)return;startedNext=true;workers.forEach(w=>w.terminate());const w=new Worker(workerURL);w.onmessage=e=>{const m=e.data;if(m.type==='progress')setProgress(34+m.progress*66);if(m.type==='done')finish(m.proof)};w.postMessage({mode:'remaining',salt,nonce,stageOneHash:hash})}
-for(let i=0;i<count;i++){const w=new Worker(workerURL);workers.push(w);w.onmessage=e=>{const m=e.data;if(m.type==='hashes'){hashes+=m.count;showRate();setProgress(Math.min(33,hashes/180000*33))}if(m.type==='found')continueWork(m.hash)};w.postMessage({mode:'pow',salt,nonce,worker:i,workers:count})}
-window.addEventListener('pointermove',e=>{const r=eye.getBoundingClientRect();targetX=Math.max(-1,Math.min(1,(e.clientX-r.left-r.width/2)/(r.width/2)))*25;targetY=Math.max(-1,Math.min(1,(e.clientY-r.top-r.height/2)/(r.height/2)))*8;lastMove=performance.now()},{passive:true});
-function animate(t){if(!document.hidden){if(t-lastMove>1800&&t>nextTwitch){targetX=(Math.random()-.5)*3;targetY=(Math.random()-.5)*2;nextTwitch=t+2200+Math.random()*2600}x+=(targetX-x)*.075;y+=(targetY-y)*.075;pupil.style.transform='translate3d('+(x+Math.sin(t*.0031)*.22).toFixed(2)+'px,'+(y+Math.cos(t*.0027)*.18).toFixed(2)+'px,0)'}requestAnimationFrame(animate)}requestAnimationFrame(animate)
+(() => {
+  'use strict';
+  const clearanceKey = 'eyeofgod.clearance';
+  const gate = document.getElementById('gate');
+  const frame = document.getElementById('site');
+  const bar = document.getElementById('bar');
+  const progress = document.getElementById('progress');
+  const rate = document.getElementById('rate');
+  const eye = document.getElementById('eye');
+  const pupil = document.getElementById('pupil');
+
+  function enterSite() {
+    gate.remove();
+    frame.style.display = 'block';
+    frame.src = new URL('site.html', location.href).href;
+  }
+  if (sessionStorage.getItem(clearanceKey)) { enterSite(); return; }
+
+  // Static GitHub Pages mode only. This public domain string is not a secret.
+  const salt = 'eyeofgod-pages-preview-v2';
+  const enc = new TextEncoder();
+  const nonce = [...crypto.getRandomValues(new Uint8Array(16))].map(v => v.toString(16).padStart(2, '0')).join('');
+  const workerUrl = new URL('pow-worker.js', location.href);
+  const workerSource = workerUrl.href;
+  const cores = Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 2) - 1));
+  const workers = [];
+  let hashes = 0;
+  const started = performance.now();
+  let stageOneDone = false;
+  let pupilTargetX = 0, pupilTargetY = 0, pupilX = 0, pupilY = 0;
+  let lastPointerMove = 0;
+
+  function setProgress(value) {
+    const v = Math.max(0, Math.min(100, value));
+    progress.style.width = v + '%';
+    bar.setAttribute('aria-valuenow', String(Math.round(v)));
+    eye.style.setProperty('--open', String(.9 + .1 * v / 100));
+  }
+  function setRate(count) {
+    const seconds = Math.max(.001, (performance.now() - started) / 1000);
+    rate.textContent = (count / seconds / 1000).toFixed(1) + ' kH/s';
+  }
+  function finish(proof) {
+    sessionStorage.setItem(clearanceKey, proof);
+    enterSite();
+  }
+  function startRemaining(stageOneHash) {
+    if (stageOneDone) return;
+    stageOneDone = true;
+    workers.forEach(w => w.terminate());
+    workers.length = 0;
+    setProgress(34);
+    const w = new Worker(workerSource);
+    w.onmessage = e => {
+      const m = e.data;
+      if (m.type === 'progress') setProgress(34 + m.progress * 0.66);
+      if (m.type === 'done') finish(m.proof);
+      if (m.type === 'error') w.terminate();
+    };
+    w.postMessage({ mode: 'remaining', salt, nonce, stageOneHash });
+  }
+  for (let i = 0; i < cores; i++) {
+    const w = new Worker(workerSource);
+    workers.push(w);
+    w.onmessage = e => {
+      const m = e.data;
+      if (m.type === 'hashes') {
+        hashes += m.count;
+        setRate(hashes);
+        setProgress(Math.min(33, hashes / 180000 * 33));
+      }
+      if (m.type === 'found') startRemaining(m.hash);
+    };
+    w.postMessage({ mode: 'pow', salt, nonce, worker: i, workers: cores });
+  }
+
+  function pointerMove(event) {
+    const r = eye.getBoundingClientRect();
+    const nx = (event.clientX - (r.left + r.width / 2)) / (r.width / 2);
+    const ny = (event.clientY - (r.top + r.height / 2)) / (r.height / 2);
+    pupilTargetX = Math.max(-1, Math.min(1, nx)) * 25;
+    pupilTargetY = Math.max(-1, Math.min(1, ny)) * 8;
+    lastPointerMove = performance.now();
+  }
+  window.addEventListener('pointermove', pointerMove, { passive: true });
+  let lastTwitch = performance.now() + 1800;
+  function animate(now) {
+    if (!document.hidden) {
+      if (now - lastPointerMove > 1800 && now > lastTwitch) {
+        pupilTargetX = (Math.random() - .5) * 3;
+        pupilTargetY = (Math.random() - .5) * 2;
+        lastTwitch = now + 2200 + Math.random() * 2600;
+      }
+      pupilX += (pupilTargetX - pupilX) * .075;
+      pupilY += (pupilTargetY - pupilY) * .075;
+      const tremorX = Math.sin(now * .0031) * .22;
+      const tremorY = Math.cos(now * .0027) * .18;
+      pupil.style.transform = `translate3d(${(pupilX + tremorX).toFixed(2)}px,${(pupilY + tremorY).toFixed(2)}px,0)`;
+    }
+    requestAnimationFrame(animate);
+  }
+  requestAnimationFrame(animate);
 })();
-</script></body></html>
+</script>
+</body>
+</html>

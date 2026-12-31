@@ -1,26 +1,46 @@
 # Eye of God
 
-Minimal black-and-white verification screen. The eye keeps the two supplied PNG layers unchanged: `eye-base.png` and `eye-pupil.png`. The visible UI stays limited to the eye, progress bar, and kH/s readout.
+Minimal GitHub Pages verification preview. The eye keeps the two supplied PNG layers: eye-base.png and eye-pupil.png. The visual gate contains only the eye, progress bar, and kH/s rate; the destination page has a small reset-verification control.
 
-## Challenge work
+## Three layers of checking
 
-- `index.html` runs the challenge and tracks browser interaction signals without collecting key values or pointer coordinates.
-- `pow-worker.js` searches for a nonce whose final digest has four leading zero hexadecimal characters. Each candidate is a 36-round sequential SHA-256 chain, and the readout counts completed chains per second (not raw SHA-256 calls). At about 4.0 kH/s, the expected nonce search is roughly 16 seconds; actual time varies by device and chance.
-- After finding a nonce, the worker runs an additional memory-mixing stage over 64 MiB, PBKDF2-HMAC-SHA-512 (120,000 iterations), and 150,000 sequential modular squarings.
-- `site.html` is the page shown after the check. Edit its body to add your site.
+1. **Proof of work:** each candidate runs a 72-round sequential SHA-256 chain. The prior worker used 36 rounds and required 16 leading zero bits. The standard profile now requires 17 leading zero bits (1 in 131,072 expected candidates); browsers with strong automation indicators use 19 bits (1 in 524,288).
+2. **Independent verification and second workload:** the main page recomputes the winning 72-round chain and checks the difficulty before accepting it. The worker then runs a 128 MiB memory stage (falls back to 64 MiB if allocation fails), 4,194,304 memory-mixing accesses, PBKDF2-HMAC-SHA-512 with 240,000 iterations, and 300,000 sequential 521-bit modular squarings.
+3. **Automation-risk assessment:** the browser checks WebDriver, known Playwright/Puppeteer/Selenium/Phantom markers, headless user-agent strings, and trusted input-event variety. Strong initial automation signals raise the proof-of-work difficulty from 17 to 19 bits.
 
-## Browser interaction assessment
+The rate display counts completed 72-round nonce chains per second, not individual SHA-256 operations. The standard profile doubles the chain length and doubles the target from 16 to 17 bits, so its expected first-stage work is about four times the previous version. The elevated profile is about sixteen times the previous version's expected first-stage work. Actual time varies widely by device, browser, and chance.
 
-After the check, `sessionStorage["eyeofgod.assessment.v1"]` contains a small heuristic assessment. The destination page can read it as `window.eyeOfGodAssessment`. It includes an `automationRisk` score from 0 to 100, a signal-quality label, observed input counts, and flags such as WebDriver/headless indicators.
+## Automation assessment data
 
-This is **not** a human/AI identity test and the score is **not a probability**. Browser automation can imitate trusted input, browser signals can be spoofed, and legitimate people may produce few interaction events. Treat it only as a weak risk signal, never as proof that a visitor is human or a bot.
+After verification, the destination page can inspect:
 
-## Publish with GitHub Pages
+- window.eyeOfGodAssessment.automationRisk — heuristic score from 0 to 100.
+- window.eyeOfGodAssessment.signalQuality — limited, some, or several observed input types.
+- window.eyeOfGodAssessment.flags — browser automation markers and other observed signals.
+- window.eyeOfGodAssessment.identityEstablished — always false.
 
-Open **Settings → Pages**, choose **Deploy from a branch**, select `main` and `/(root)`, then save. Edit `site.html` to change the page shown after the check.
+The score is **not a percentage probability of being a bot or a human**. Browser automation can hide or spoof these signals, and assistive technology, privacy settings, mobile browsers, and unusual configurations can produce false positives. Do not use this score as identity verification or as the sole reason to deny a person access. It is a client-side friction signal only.
 
-## Security boundary
+## Session reset
 
-This root-folder GitHub Pages build is client-side only. The challenge, score, and session storage can all be bypassed or forged by a visitor, and every file (including `site.html`) remains directly fetchable. The browser does not send the nonce to a server for verification and the session is not cryptographically signed. This cannot protect private content or enforce access control.
+The button in the bottom-right of site.html removes Eye of God's session clearance and assessment, then returns to index.html. Other sessionStorage keys are left alone. The current session clearance is versioned so older, weaker tokens are not reused.
 
-For real enforcement, put the site behind a server-side verifier or reverse proxy. It must issue a fresh challenge, independently validate the submitted nonce/work, score bot signals server-side, and issue a signed, expiring session cookie. A service such as Anubis does this server-side; GitHub Pages alone does not.
+## Static-site security limits
+
+This repository is configured for root-folder GitHub Pages. That means all HTML, JavaScript, images, and proof-of-work code are public and directly fetchable. A visitor can edit JavaScript, forge sessionStorage, skip the gate, or request site.html directly. The proof is not submitted to or validated by a server, and the browser assessment is not an identity check. **This cannot protect private content or enforce access control.**
+
+The pages now use external scripts and styles, same-origin-only CSP meta policies, no-referrer metadata, and no-index metadata. This reduces some classes of injection and resource-loading risk, but a CSP meta tag cannot set every security response header. In particular, response-header-only controls such as frame-ancestors, HSTS, and X-Frame-Options require a host or reverse proxy that can set HTTP headers. Do not add inline scripts or third-party resources without deliberately updating the policy.
+
+robots.txt disallows crawling by compliant crawlers. It is a request, not access control; crawlers and scrapers can ignore it.
+
+## CDN and DDoS note
+
+A CDN can absorb or filter attacks only when the domain's DNS and traffic are actually routed through the CDN and the origin is configured not to be directly exposed. A domain that does not resolve is unavailable; that is not proof of protection. This repository does not contain Fastly DNS, CDN, WAF, or origin configuration, so it cannot establish that the deployed domain is protected against DDoS.
+
+## Real protection requires a server
+
+For protected content, use a server-side verifier or reverse proxy. It should issue a fresh challenge, independently validate submitted work, apply server-side bot/rate-limit rules, keep secrets off the client, and issue a signed, expiring, HttpOnly session cookie. The origin must be reachable only through the trusted CDN/proxy where possible. GitHub Pages alone cannot do these jobs.
+
+## Publish
+
+In GitHub Settings → Pages, choose Deploy from a branch, select main, and select /(root). Edit the body of site.html to add your destination page. Keep its site.js script and the session guard intact.

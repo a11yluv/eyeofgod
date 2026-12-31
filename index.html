@@ -1,24 +1,14 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title></title>
-<style>
-  :root { color-scheme: dark; background: #000; }
-  * { box-sizing: border-box; }
-  html, body { width: 100%; min-height: 100%; margin: 0; background: #000; }
-  body { min-height: 100svh; color: #fff; font: 12px/1 monospace; }
-  #gate { min-height: 100svh; display: grid; place-content: center; justify-items: center; gap: 30px; }
-  #eye { position: relative; width: min(512px, 88vw); aspect-ratio: 1; transform: scaleY(var(--open, .9)); transform-origin: center; }
-  #eye img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: contain; image-rendering: pixelated; user-select: none; pointer-events: none; }
-  #pupil { will-change: transform; }
-  #readout { width: min(180px, 48vw); display: grid; gap: 10px; justify-items: center; }
-  #bar { width: 100%; height: 2px; background: #242424; overflow: hidden; }
-  #progress { width: 0%; height: 100%; background: #fff; }
-  #rate { color: #fff; white-space: nowrap; }
-  #site { display: none; position: fixed; inset: 0; width: 100%; height: 100%; border: 0; background: #000; }
-</style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow, noarchive">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; object-src 'none'; script-src 'self'; style-src 'self'; style-src-attr 'unsafe-inline'; img-src 'self' data:; worker-src 'self'; connect-src 'self'; form-action 'self'; frame-src 'none'; upgrade-insecure-requests">
+  <title></title>
+  <link rel="stylesheet" href="index.css?v=4">
+  <script defer src="index.js?v=4"></script>
 </head>
 <body>
   <main id="gate" aria-label="Verification">
@@ -27,209 +17,11 @@
       <img id="pupil" src="eye-pupil.png" alt="" draggable="false">
     </div>
     <div id="readout">
-      <div id="bar" role="progressbar" aria-label="Progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="progress"></div></div>
+      <div id="bar" role="progressbar" aria-label="Progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+        <div id="progress"></div>
+      </div>
       <div id="rate">0.0 kH/s</div>
     </div>
   </main>
-  <iframe id="site" title=""></iframe>
-<script>
-(() => {
-  'use strict';
-  const clearanceKey = 'eyeofgod.clearance.v3';
-  const assessmentKey = 'eyeofgod.assessment.v1';
-  const gate = document.getElementById('gate');
-  const frame = document.getElementById('site');
-  const bar = document.getElementById('bar');
-  const progress = document.getElementById('progress');
-  const rate = document.getElementById('rate');
-  const eye = document.getElementById('eye');
-  const pupil = document.getElementById('pupil');
-
-  function enterSite() {
-    gate.remove();
-    frame.style.display = 'block';
-    frame.src = new URL('site.html', location.href).href;
-  }
-  if (sessionStorage.getItem(clearanceKey)) { enterSite(); return; }
-
-  const salt = 'eyeofgod-pages-preview-v3';
-  const nonce = [...crypto.getRandomValues(new Uint8Array(24))]
-    .map(v => v.toString(16).padStart(2, '0')).join('');
-  const workerUrl = new URL('pow-worker.js?v=3', location.href);
-  const cores = Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 2) - 1));
-  const workers = [];
-  let candidates = 0;
-  const started = performance.now();
-  let stageOneDone = false;
-  let pupilTargetX = 0, pupilTargetY = 0, pupilX = 0, pupilY = 0;
-  let lastPointerMove = 0;
-  const inputSignals = {
-    trustedPointerMoves: 0,
-    pointerDirectionChanges: 0,
-    trustedKeyEvents: 0,
-    trustedTouchEvents: 0,
-    trustedClicks: 0,
-    trustedScrollEvents: 0
-  };
-  let previousPoint = null;
-  let previousVector = null;
-
-  function setProgress(value) {
-    const v = Math.max(0, Math.min(100, value));
-    progress.style.width = v + '%';
-    bar.setAttribute('aria-valuenow', String(Math.round(v)));
-    eye.style.setProperty('--open', String(.9 + .1 * v / 100));
-  }
-  function setRate(count) {
-    const seconds = Math.max(.001, (performance.now() - started) / 1000);
-    rate.textContent = (count / seconds / 1000).toFixed(1) + ' kH/s';
-  }
-  function assessAutomationRisk() {
-    const ua = navigator.userAgent || '';
-    const headlessUA = /HeadlessChrome|PhantomJS|Playwright|Puppeteer/i.test(ua);
-    const webdriver = navigator.webdriver === true;
-    const trustedModalities = [
-      inputSignals.trustedPointerMoves >= 4,
-      inputSignals.trustedKeyEvents > 0,
-      inputSignals.trustedTouchEvents > 0,
-      inputSignals.trustedClicks > 0,
-      inputSignals.trustedScrollEvents > 0
-    ].filter(Boolean).length;
-
-    let risk = 50;
-    const flags = [];
-    if (webdriver) { risk += 40; flags.push('webdriver'); }
-    if (headlessUA) { risk += 35; flags.push('headless-user-agent'); }
-    if (trustedModalities === 0) { risk += 10; flags.push('no-trusted-input-observed'); }
-    if (inputSignals.trustedPointerMoves >= 8 && inputSignals.pointerDirectionChanges >= 2) {
-      risk -= 15;
-      flags.push('varied-pointer-input');
-    }
-    if (inputSignals.trustedKeyEvents > 0 || inputSignals.trustedTouchEvents > 0) {
-      risk -= 15;
-      flags.push('trusted-keyboard-or-touch-input');
-    }
-    if (inputSignals.trustedClicks > 0) risk -= 5;
-    if (trustedModalities >= 2) risk -= 5;
-
-    const automationRisk = Math.max(0, Math.min(100, Math.round(risk)));
-    const signalQuality = trustedModalities >= 2 ? 'medium' : (trustedModalities === 1 ? 'low' : 'insufficient');
-    return {
-      version: 1,
-      kind: 'client-side-automation-heuristic-not-identity',
-      automationRisk: automationRisk,
-      signalQuality: signalQuality,
-      flags: flags,
-      signals: { ...inputSignals },
-      webdriver: webdriver,
-      headlessUserAgent: headlessUA,
-      assessedAt: new Date().toISOString()
-    };
-  }
-  function finish(result) {
-    const assessment = assessAutomationRisk();
-    sessionStorage.setItem(assessmentKey, JSON.stringify(assessment));
-    sessionStorage.setItem(clearanceKey, JSON.stringify({
-      version: 3,
-      proof: result.proof,
-      challenge: result.challenge,
-      nonce: result.stageOneNonce,
-      response: result.stageOneHash,
-      completedAt: new Date().toISOString()
-    }));
-    enterSite();
-  }
-  function startRemaining(stageOne) {
-    if (stageOneDone) return;
-    stageOneDone = true;
-    workers.forEach(w => w.terminate());
-    workers.length = 0;
-    setProgress(34);
-    const w = new Worker(workerUrl);
-    w.onmessage = e => {
-      const m = e.data;
-      if (m.type === 'progress') setProgress(34 + m.progress * 0.66);
-      if (m.type === 'done') finish(m);
-      if (m.type === 'error') w.terminate();
-    };
-    w.postMessage({
-      mode: 'remaining',
-      salt: salt,
-      nonce: nonce,
-      stageOneHash: stageOne.hash,
-      stageOneNonce: stageOne.counter
-    });
-  }
-
-  function pointerMove(event) {
-    const r = eye.getBoundingClientRect();
-    const nx = (event.clientX - (r.left + r.width / 2)) / (r.width / 2);
-    const ny = (event.clientY - (r.top + r.height / 2)) / (r.height / 2);
-    pupilTargetX = Math.max(-1, Math.min(1, nx)) * 25;
-    pupilTargetY = Math.max(-1, Math.min(1, ny)) * 8;
-    lastPointerMove = performance.now();
-
-    if (event.isTrusted) {
-      inputSignals.trustedPointerMoves++;
-      const point = { x: event.clientX, y: event.clientY };
-      if (previousPoint) {
-        const vector = { x: point.x - previousPoint.x, y: point.y - previousPoint.y };
-        if (Math.abs(vector.x) + Math.abs(vector.y) > 1) {
-          if (previousVector) {
-            const dot = vector.x * previousVector.x + vector.y * previousVector.y;
-            const lengths = Math.hypot(vector.x, vector.y) * Math.hypot(previousVector.x, previousVector.y);
-            if (lengths > 0 && dot / lengths < 0.35) inputSignals.pointerDirectionChanges++;
-          }
-          previousVector = vector;
-        }
-      }
-      previousPoint = point;
-    }
-  }
-  window.addEventListener('pointermove', pointerMove, { passive: true });
-  window.addEventListener('keydown', e => { if (e.isTrusted) inputSignals.trustedKeyEvents++; }, { passive: true });
-  window.addEventListener('touchstart', e => { if (e.isTrusted) inputSignals.trustedTouchEvents++; }, { passive: true });
-  window.addEventListener('click', e => { if (e.isTrusted) inputSignals.trustedClicks++; }, { passive: true });
-  window.addEventListener('scroll', e => { if (e.isTrusted) inputSignals.trustedScrollEvents++; }, { passive: true });
-
-  let lastTwitch = performance.now() + 1800;
-  function animate(now) {
-    if (!document.hidden) {
-      if (now - lastPointerMove > 1800 && now > lastTwitch) {
-        pupilTargetX = (Math.random() - .5) * 3;
-        pupilTargetY = (Math.random() - .5) * 2;
-        lastTwitch = now + 2200 + Math.random() * 2600;
-      }
-      pupilX += (pupilTargetX - pupilX) * .075;
-      pupilY += (pupilTargetY - pupilY) * .075;
-      const tremorX = Math.sin(now * .0031) * .22;
-      const tremorY = Math.cos(now * .0027) * .18;
-      pupil.style.transform = 'translate3d(' + (pupilX + tremorX).toFixed(2) + 'px,' +
-        (pupilY + tremorY).toFixed(2) + 'px,0)';
-    }
-    requestAnimationFrame(animate);
-  }
-  requestAnimationFrame(animate);
-
-  for (let i = 0; i < cores; i++) {
-    const w = new Worker(workerUrl);
-    workers.push(w);
-    w.onmessage = e => {
-      const m = e.data;
-      if (m.type === 'hashes') {
-        candidates += m.count;
-        setRate(candidates);
-        setProgress(Math.min(33, candidates / 65536 * 33));
-      }
-      if (m.type === 'found') {
-        candidates += m.count || 0;
-        setRate(candidates);
-        startRemaining(m);
-      }
-    };
-    w.postMessage({ mode: 'pow', salt: salt, nonce: nonce, worker: i, workers: cores });
-  }
-})();
-</script>
 </body>
 </html>

@@ -1,30 +1,19 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title></title>
-<style>
-  html, body { margin: 0; min-height: 100%; background: #000; color: #fff; }
-</style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow, noarchive">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; object-src 'none'; script-src 'self'; style-src 'self'; style-src-attr 'unsafe-inline'; img-src 'self' data:; worker-src 'self'; connect-src 'self'; form-action 'self'; frame-src 'none'; upgrade-insecure-requests">
+  <title></title>
+  <link rel="stylesheet" href="site.css?v=4">
+  <script defer src="site.js?v=4"></script>
 </head>
 <body>
-<script>
-  (() => {
-    const clearance = sessionStorage.getItem('eyeofgod.clearance.v3');
-    if (!clearance) {
-      location.replace('index.html');
-      return;
-    }
-    try {
-      window.eyeOfGodAssessment = JSON.parse(
-        sessionStorage.getItem('eyeofgod.assessment.v1') || 'null'
-      );
-    } catch (_) {
-      window.eyeOfGodAssessment = null;
-    }
-  })();
-</script>
-<!-- Replace the body with the page you want to show after the check. -->
+  <main id="site-content">
+    <!-- Add your website content here. Keep the session guard in site.js. -->
+  </main>
+  <button id="reset-verification" type="button">RESET VERIFICATION</button>
 </body>
 </html>

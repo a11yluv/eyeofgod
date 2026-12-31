@@ -36,7 +36,7 @@ The rate display counts completed nonce candidates per second, not individual SH
 
 ### Shadowrealm (explicit strong automation indicators)
 
-The shadowrealm profile is selected only by at least one explicit strong indicator: `navigator.webdriver === true`, a CDP Error.stack serialization getter firing on `console.debug`, recognized automation-driver globals such as `$cdc_*`, `__playwright`, `__pw_manual` or Selenium/WebDriver globals, a same-tab visit to the robots.txt canary page, or a large `Date.now()` versus `performance.now()` discontinuity. It uses approximately 30× the CLI profile's expected challenge workload: 19 leading zero bits plus a 16-bit tail threshold of 2,184 (about 30× the nonce search), 128 MiB memory, 125,829,120 memory-mixing accesses, 7,200,000 PBKDF2 iterations, and 9,000,000 modular squarings. It deliberately keeps the same minimal loading screen.
+The shadowrealm profile is selected only by at least one explicit strong indicator: `navigator.webdriver === true`, a CDP Error.stack serialization getter firing on `console.debug`, recognized automation-driver globals such as `$cdc_*`, `__playwright`, `__pw_manual` or Selenium/WebDriver globals, a same-tab visit to one of the administrative decoy pages, or a large `Date.now()` versus `performance.now()` discontinuity. It uses approximately 30× the CLI profile's expected challenge workload: 19 leading zero bits plus a 16-bit tail threshold of 2,184 (about 30× the nonce search), 128 MiB memory, 125,829,120 memory-mixing accesses, 7,200,000 PBKDF2 iterations, and 9,000,000 modular squarings. It deliberately keeps the same minimal loading screen.
 
 A browser cannot establish 100% human-versus-bot or AI identity from client-side signals. The compound fingerprint is a high-confidence automation match, not mathematical certainty; a patched automation browser can hide it, and a legitimate custom browser can expose it. The workload duration is hardware-dependent: 30× the CLI work does **not** guarantee exactly 10,000 seconds on every machine. This is also not server-enforced; the client can bypass it.
 
@@ -62,13 +62,29 @@ The gate and destination now share clearance version 8 and versioned asset URLs.
 
 The bottom-right reset control clears Eye of God's current and legacy session keys, then returns to the gate. If browser session storage is unavailable, the destination displays the recovery message rather than bouncing between pages.
 
+## Administrative decoys and Viewer Confidence
+
+The old `bot-honeypot.html` and `bot-honeypot.js` names have been retired.
+
+- `/admin.html` is a disguised, read-only operations-console decoy. It contains no login form and does not collect credentials. Its status panel runs the Gates of Hell background workload for a fixed 10-second budget.
+- `/v2/admin.html` is the cat-gallery decoy titled **T?E B?D??S.** It requests a fresh random cat image from CATAAS when loaded and runs the same background workload for a fixed 30-second budget, approximately three times the first page's work budget on the same device.
+- Both decoys set the same-tab marker `eyeofgod.admin-decoy.v1`. If a visitor later returns to the main gate in that tab, the existing gate classifies the decoy visit as a strong signal and selects Shadowrealm. Visiting a decoy does not grant clearance or redirect into `site.html`.
+
+The decoy worker runs in one Web Worker, uses a 1 MiB working buffer, performs 72-round SHA-256 chains and bounded memory/BigInt mixing, and stops after its fixed time budget. It is cancellable on page exit. It does not freeze the browser, run indefinitely, or issue a clearance token. The 3× figure refers to the 30-second versus 10-second work budget, not a promise of a universal CPU duration or a tripling of every Shadowrealm parameter.
+
+Viewer Confidence runs **only** on the two administrative decoys. It records a temporary in-memory profile of browser/engine family, User-Agent, platform, language, timezone, viewport/screen dimensions, hardware hints, API availability, WebGL renderer information when available, and recognized automation globals (including common ChromeDriver `$cdc_*` names). It intentionally does not inspect `navigator.webdriver`. Missing browser APIs are recorded as capability information but are not independently treated as proof of automation. The score is a heuristic index, not a probability or certain identity result. The profile is exposed as `window.eyeOfGodViewerProfile` in that page only; it is not uploaded, logged, or saved to persistent storage.
+
+The root admin page's files are minified/compact to make casual source inspection less convenient. This is cosmetic obfuscation only: anything delivered to a browser can still be inspected or reverse-engineered. No secrets are present in either decoy.
+
+The cat image is loaded from the third-party CATAAS image service (`https://cataas.com/cat`). CATAAS receives the image request and therefore can see the requesting IP address. The page does not make a separate crawler-log or analytics request.
+
 ## Static-site security limits
 
 This repository is configured for root-folder GitHub Pages. That means all HTML, JavaScript, images, and proof-of-work code are public and directly fetchable. A visitor can edit JavaScript, forge sessionStorage, skip the gate, or request site.html directly. The proof is not submitted to or validated by a server, and the browser assessment is not an identity check. **This cannot protect private content or enforce access control.**
 
 The pages now use external scripts and styles, same-origin-only CSP meta policies, no-referrer metadata, and no-index metadata. This reduces some classes of injection and resource-loading risk, but a CSP meta tag cannot set every security response header. In particular, response-header-only controls such as frame-ancestors, HSTS, and X-Frame-Options require a host or reverse proxy that can set HTTP headers. Do not add inline scripts or third-party resources without deliberately updating the policy.
 
-robots.txt disallows crawling by compliant crawlers. It is a request, not access control; crawlers and scrapers can ignore it.
+robots.txt disallows the decoy and destination paths for compliant crawlers. It is a request, not access control; crawlers and scrapers can ignore it.
 
 ## CDN and DDoS note
 
@@ -87,12 +103,12 @@ In GitHub Settings → Pages, choose Deploy from a branch, select main, and sele
 
 The classifier deliberately does **not** use missing browser plugins, blocked WebRTC, canvas/WebGL fingerprint noise, timezone/language mismatch, Linux user agents, or a lack of mouse movement as automation signals. Input counts are recorded only as context; inactivity does not raise risk or change the challenge profile.
 
-Shadowrealm is selected by at least one explicit strong indicator: `navigator.webdriver === true`, an Error.stack getter fired by the CDP `console.debug` serialization probe, recognized driver globals (`$cdc_*`, Playwright/`__pw_manual`, Selenium/WebDriver and related names), a same-tab visit to `bot-honeypot.html`, or a large `Date.now()` versus `performance.now()` discontinuity.
+Shadowrealm is selected by at least one explicit strong indicator: `navigator.webdriver === true`, an Error.stack getter fired by the CDP `console.debug` serialization probe, recognized driver globals (`$cdc_*`, Playwright/`__pw_manual`, Selenium/WebDriver and related names), a same-tab visit to `/admin.html or /v2/admin.html`, or a large `Date.now()` versus `performance.now()` discontinuity.
 
 The CLI tier, not Shadowrealm, handles weaker hints: headless/automation user-agent strings, command-line user-agent strings, SwiftShader/llvmpipe together with zero outer window dimensions, and synthetic clicks where `event.isTrusted === false`. A synthetic click detected after the standard challenge begins restarts it at the CLI tier.
 
 The CDP probe can also fire when a person has browser DevTools attached. That means it is a high-confidence automation/debugging signal, not proof of a bot or AI. Browser-side checks cannot guarantee 100% identity.
 
-The robots.txt honeypot can only record a visit when a browser opens `bot-honeypot.html` in the same tab and executes its JavaScript. GitHub Pages does not expose request logs to page JavaScript, so an ordinary HTTP request to the path alone cannot be observed from the static page.
+The robots.txt honeypot can only record a visit when a browser opens `/admin.html or /v2/admin.html` in the same tab and executes its JavaScript. GitHub Pages does not expose request logs to page JavaScript, so an ordinary HTTP request to the path alone cannot be observed from the static page.
 
-When JavaScript is disabled, the gate displays a message asking the visitor to enable JavaScript for this domain. The calculation uses self-hosted scripts and does not load analytics or tracking scripts.
+When JavaScript is disabled, the gate displays a message asking the visitor to enable JavaScript for this domain. The main gate uses self-hosted scripts and does not load analytics or tracking scripts. The cat decoy separately requests its image from CATAAS.

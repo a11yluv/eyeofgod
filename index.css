@@ -75,7 +75,7 @@ body {
   text-align: center;
   font: 12px/1.7 monospace;
 }
-#crawler-honeypot {
+#crawler-canaries {
   position: absolute;
   left: -10000px;
   top: 0;

@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow,noarchive"><meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self';base-uri 'none';object-src 'none';script-src 'self';style-src 'self';style-src-attr 'unsafe-inline';img-src 'self' data:;worker-src 'self';connect-src 'self';form-action 'self';frame-src 'none';upgrade-insecure-requests">
+<meta name="theme-color" content="#10151d"><title>Operations Console | Northstar</title>
+<link rel="stylesheet" href="admin.css?v=1">
+<script defer src="viewer-probe.js?v=1"></script><script defer src="admin.js?v=1"></script>
+</head>
+<body>
+<div class="shell">
+<aside class="rail"><div class="brand"><span class="brand-icon">N</span><span>NORTHSTAR<small>OPERATIONS</small></span></div>
+<div class="nav-label">WORKSPACE</div><nav><a class="active" href="#">Overview</a><a href="#">Service health</a><a href="#">Audit queue</a><a href="#">Infrastructure</a><a href="#">Access policies</a></nav>
+<div class="rail-bottom"><span class="avatar">NS</span><span>Northstar Ops<small>Internal workspace</small></span></div></aside>
+<main class="main">
+<header class="topbar"><div class="crumb">Workspace <span>/</span> Overview</div><div class="top-status"><i></i> All systems operational <span class="divider">|</span> Production</div></header>
+<section class="intro"><div><p class="eyebrow">CONTROL PLANE / OVERVIEW</p><h1>Operations overview</h1><p class="muted">Monitor service health, scheduled tasks and infrastructure activity.</p></div><div class="date-chip">ENVIRONMENT <b>PRODUCTION</b></div></section>
+<section class="metrics">
+<article class="metric"><span>ACTIVE SERVICES</span><strong>12 <small>/ 12</small></strong><em>All regions healthy</em></article>
+<article class="metric"><span>QUEUE DEPTH</span><strong>04</strong><em>Within operating range</em></article>
+<article class="metric"><span>UPTIME (30D)</span><strong>99.98<small>%</small></strong><em>Within service target</em></article>
+<article class="metric"><span>POLICY REVISION</span><strong>08</strong><em>Current configuration</em></article>
+</section>
+<section class="columns">
+<article class="panel wide"><div class="panel-head"><div><p class="eyebrow">BACKGROUND TASK</p><h2>Runtime integrity review</h2></div><span class="pill"><i></i> Running</span></div>
+<p class="muted">A routine compatibility and integrity review is running in this browser session.</p>
+<div class="progress-wrap"><div class="progress-label"><span id="job-state">Checking runtime components…</span><b id="job-percent">0%</b></div><div class="progress-track"><div id="job-fill"></div></div></div>
+<div class="task-foot"><span>Task reference <b>NS-IR-2048</b></span><span id="job-detail">Initialising isolated worker</span></div></article>
+<article class="panel"><div class="panel-head"><div><p class="eyebrow">REGION STATUS</p><h2>Service regions</h2></div><span class="quiet">LIVE</span></div>
+<div class="region"><span>Europe West</span><b>Healthy</b></div><div class="region"><span>North America</span><b>Healthy</b></div><div class="region"><span>Asia Pacific</span><b>Healthy</b></div><div class="region"><span>Global routing</span><b>Healthy</b></div></article>
+</section>
+<section class="panel activity"><div class="panel-head"><div><p class="eyebrow">RECENT ACTIVITY</p><h2>System events</h2></div><span class="quiet">LAST SESSION</span></div>
+<div class="event"><span class="event-dot"></span><div><b>Policy synchronisation complete</b><small>Configuration service · routine</small></div><time>Just now</time></div>
+<div class="event"><span class="event-dot"></span><div><b>Regional health check passed</b><small>Routing service · routine</small></div><time>2 min ago</time></div>
+<div class="event"><span class="event-dot"></span><div><b>Audit queue refreshed</b><small>Audit service · routine</small></div><time>5 min ago</time></div></section>
+<footer>Northstar Operations · Internal console <span>Build 8.4.1</span></footer>
+</main></div><output id="viewer-report" hidden></output>
+</body></html>

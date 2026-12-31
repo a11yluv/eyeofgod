@@ -3,7 +3,7 @@
 
   const CLEARANCE_KEY = 'eyeofgod.clearance.v8';
   const ASSESSMENT_KEY = 'eyeofgod.assessment.v4';
-  const HONEYPOT_KEY = 'eyeofgod.honeypot.v1';
+  const DECOY_KEY = 'eyeofgod.admin-decoy.v1';
   const SALT = 'eyeofgod-pages-preview-v8';
   const gate = document.getElementById('gate');
   const bar = document.getElementById('bar');
@@ -61,9 +61,9 @@
   }
 
   try {
-    const honeypotHit = sessionStorage.getItem(HONEYPOT_KEY) === '1';
-    sessionStorage.removeItem(HONEYPOT_KEY);
-    window.__eyeOfGodHoneypotHit = honeypotHit;
+    const adminDecoyHit = sessionStorage.getItem(DECOY_KEY) === '1';
+    sessionStorage.removeItem(DECOY_KEY);
+    window.__eyeOfGodAdminDecoyHit = adminDecoyHit;
     clearLegacySessions();
 
     // Recovery links deliberately invalidate any stale v8 token before retrying.
@@ -75,17 +75,17 @@
 
     const saved = readJson(CLEARANCE_KEY);
     if (saved && saved.version === 8 && typeof saved.proof === 'string' &&
-        /^[a-f0-9]{64}$/i.test(saved.proof) && !honeypotHit) {
+        /^[a-f0-9]{64}$/i.test(saved.proof) && !adminDecoyHit) {
       enterSite();
       return;
     }
-    if (honeypotHit) {
+    if (adminDecoyHit) {
       sessionStorage.removeItem(CLEARANCE_KEY);
       sessionStorage.removeItem(ASSESSMENT_KEY);
     }
   } catch (error) {
     console.warn('Eye of God session storage is unavailable.', error);
-    window.__eyeOfGodHoneypotHit = false;
+    window.__eyeOfGodAdminDecoyHit = false;
   }
 
   function inspectDriverGlobals() {
@@ -126,7 +126,7 @@
     const headlessUA = /HeadlessChrome|HeadlessFirefox|PhantomJS|SlimerJS|Puppeteer|Playwright|Selenium|WebDriver/i.test(ua);
     const commandLineUA = /curl|wget|httpie|python-requests|scrapy|lynx|w3m|links/i.test(ua);
     const gpu = inspectGpuProfile();
-    const honeypotHit = window.__eyeOfGodHoneypotHit === true;
+    const adminDecoyHit = window.__eyeOfGodAdminDecoyHit === true;
 
     return {
       webdriver: webdriver,
@@ -134,7 +134,7 @@
       headlessUserAgent: headlessUA,
       commandLineUserAgent: commandLineUA,
       gpu: gpu,
-      honeypotHit: honeypotHit
+      adminDecoyHit: adminDecoyHit
     };
   }
 
@@ -566,7 +566,7 @@
   if (browserSignals.driverGlobals.length) {
     strongSignals.push('automation driver globals: ' + browserSignals.driverGlobals.join(', '));
   }
-  if (browserSignals.honeypotHit) strongSignals.push('robots.txt honeypot page visited');
+  if (browserSignals.adminDecoyHit) strongSignals.push('administrative decoy page visited');
   if (virtualTimeTampering) strongSignals.push('Date.now/performance.now virtual-time mismatch');
 
   const weakerSignals = [];

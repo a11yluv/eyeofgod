@@ -56,9 +56,11 @@ After verification, the destination page can inspect:
 
 The score is **not a percentage probability of being a bot or a human**. Browser automation can hide or spoof these signals, and assistive technology, privacy settings, mobile browsers, and unusual configurations can produce false positives. Do not use this score as identity verification or as the sole reason to deny a person access. It is a client-side friction signal only.
 
-## Session reset
+## Session handoff and recovery
 
-The button in the bottom-right of site.html removes Eye of God's session clearance and assessment, then returns to index.html. Other sessionStorage keys are left alone. The current session clearance is versioned so older, weaker tokens are not reused.
+The gate and destination now share clearance version 8 and versioned asset URLs. The successful handoff opens `site.html?eg=8` so a stale cached destination document is less likely to run an older session guard. If the destination cannot validate the session, it clears all Eye of God clearance/assessment versions and displays a recovery link instead of automatically redirecting. That fail-closed recovery screen prevents an index.html/site.html redirect loop. The recovery link returns to a cache-busted gate URL and deliberately starts a fresh verification.
+
+The bottom-right reset control clears Eye of God's current and legacy session keys, then returns to the gate. If browser session storage is unavailable, the destination displays the recovery message rather than bouncing between pages.
 
 ## Static-site security limits
 

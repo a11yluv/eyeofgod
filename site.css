@@ -10,7 +10,32 @@ body {
   font: 12px/1.4 monospace;
   visibility: hidden;
 }
-.eyeofgod-verified body { visibility: visible; }
+.eyeofgod-verified body,
+.eyeofgod-recovery body { visibility: visible; }
+
+#session-recovery {
+  width: min(520px, calc(100% - 40px));
+  margin: 48px auto;
+  padding: 22px;
+  border: 1px solid #292929;
+  color: #fff;
+}
+#session-recovery h1 {
+  margin: 0 0 14px;
+  font: 12px/1.4 monospace;
+  letter-spacing: .04em;
+}
+#session-recovery p {
+  margin: 0 0 18px;
+  color: #aaa;
+  line-height: 1.6;
+}
+#session-recovery a {
+  color: #fff;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.eyeofgod-recovery #reset-verification { display: none; }
 #reset-verification {
   position: fixed;
   right: 16px;

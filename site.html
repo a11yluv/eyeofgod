@@ -7,12 +7,17 @@
   <meta name="referrer" content="no-referrer">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; object-src 'none'; script-src 'self'; style-src 'self'; style-src-attr 'unsafe-inline'; img-src 'self' data:; worker-src 'self'; connect-src 'self'; form-action 'self'; frame-src 'none'; upgrade-insecure-requests">
   <title></title>
-  <link rel="stylesheet" href="site.css?v=7">
-  <script defer src="site.js?v=7"></script>
+  <link rel="stylesheet" href="site.css?v=8">
+  <script defer src="site.js?v=8"></script>
 </head>
 <body>
   <main id="site-content">
     <!-- Add your website content here. Keep the session guard in site.js. -->
+    <section id="session-recovery" hidden aria-live="polite" aria-labelledby="session-recovery-title">
+      <h1 id="session-recovery-title">Verification session needed</h1>
+      <p id="session-recovery-message">Your verification session could not be confirmed.</p>
+      <a href="index.html?eg=8&amp;retry=1" rel="noreferrer">RETURN TO VERIFICATION</a>
+    </section>
   </main>
   <button id="reset-verification" type="button">RESET VERIFICATION</button>
 </body>

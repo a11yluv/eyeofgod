@@ -1,10 +1,10 @@
 (async () => {
   'use strict';
 
-  const CLEARANCE_KEY = 'eyeofgod.clearance.v7';
-  const ASSESSMENT_KEY = 'eyeofgod.assessment.v3';
+  const CLEARANCE_KEY = 'eyeofgod.clearance.v8';
+  const ASSESSMENT_KEY = 'eyeofgod.assessment.v4';
   const HONEYPOT_KEY = 'eyeofgod.honeypot.v1';
-  const SALT = 'eyeofgod-pages-preview-v7';
+  const SALT = 'eyeofgod-pages-preview-v8';
   const gate = document.getElementById('gate');
   const bar = document.getElementById('bar');
   const progress = document.getElementById('progress');
@@ -46,13 +46,18 @@
       'eyeofgod.clearance.v4',
       'eyeofgod.clearance.v5',
       'eyeofgod.clearance.v6',
+      'eyeofgod.clearance.v7',
       'eyeofgod.assessment.v1',
-      'eyeofgod.assessment.v2'
+      'eyeofgod.assessment.v2',
+      'eyeofgod.assessment.v3'
     ].forEach(key => sessionStorage.removeItem(key));
   }
 
   function enterSite() {
-    location.replace(new URL('site.html', location.href).href);
+    const destination = new URL('site.html', location.href);
+    // A versioned document URL bypasses stale cached site.html responses.
+    destination.searchParams.set('eg', '8');
+    location.replace(destination.href);
   }
 
   try {
@@ -61,8 +66,15 @@
     window.__eyeOfGodHoneypotHit = honeypotHit;
     clearLegacySessions();
 
+    // Recovery links deliberately invalidate any stale v8 token before retrying.
+    const retryRequested = new URL(location.href).searchParams.get('retry') === '1';
+    if (retryRequested) {
+      sessionStorage.removeItem(CLEARANCE_KEY);
+      sessionStorage.removeItem(ASSESSMENT_KEY);
+    }
+
     const saved = readJson(CLEARANCE_KEY);
-    if (saved && saved.version === 7 && typeof saved.proof === 'string' &&
+    if (saved && saved.version === 8 && typeof saved.proof === 'string' &&
         /^[a-f0-9]{64}$/i.test(saved.proof) && !honeypotHit) {
       enterSite();
       return;
@@ -221,7 +233,7 @@
   const cores = Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 2) - 1));
   const nonce = Array.from(crypto.getRandomValues(new Uint8Array(32)))
     .map(value => value.toString(16).padStart(2, '0')).join('');
-  const workerUrl = new URL('pow-worker.js?v=7', location.href);
+  const workerUrl = new URL('pow-worker.js?v=8', location.href);
   let classificationReady = false;
   let currentBrowserSignals = null;
   let activeRun = 0;
@@ -279,7 +291,7 @@
     const risk = challengeProfile === 'shadowrealm' ? 100 :
       (challengeProfile === 'cli' ? 70 : 0);
     return {
-      version: 3,
+      version: 4,
       kind: 'client-side-automation-risk-heuristic',
       automationRisk: risk,
       scoreMeaning: 'heuristic score, not a human probability or identity result',
@@ -315,7 +327,7 @@
   function finish(result, browserSignals) {
     const assessment = makeAssessment(browserSignals);
     const clearance = {
-      version: 7,
+      version: 8,
       profile: challengeProfile,
       proof: result.proof,
       challenge: nonce,

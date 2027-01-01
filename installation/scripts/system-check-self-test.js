@@ -17,9 +17,9 @@ const standaloneGate = fs.readFileSync(require.resolve('../standalone/runtime/ga
 assert.equal(standaloneSource, source, 'Standalone HTE checks must match hosted HTE checks.');
 assert.equal(standaloneWorkerSource, workerSource, 'Standalone EPoW worker must match hosted EPoW worker.');
 assert.match(source, /checkMainPbkdf2/);
-assert.match(source, /worker\\.postMessage\\(\\{mode:'self-test', wasmUrl:wasmUrl\\}\\)/);
+assert.ok(source.includes("worker.postMessage({mode:'self-test', wasmUrl:wasmUrl})"));
 assert.match(workerSource, /pbkdf2KnownAnswer/);
-assert.match(workerSource, /loadEpowKernel\\(wasmUrl\\)/);
+assert.ok(workerSource.includes('loadEpowKernel(wasmUrl)'));
 assert.match(hostedGate, /script-src 'self' 'wasm-unsafe-eval'/, 'Hosted gate CSP must allow WebAssembly compilation.');
 assert.match(standaloneGate, /script-src 'self' 'wasm-unsafe-eval'/, 'Standalone gate CSP must allow WebAssembly compilation.');
 

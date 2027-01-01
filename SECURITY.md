@@ -23,7 +23,7 @@ GitHub Pages serves static files and does not provide request-time proof validat
 
 A CSP meta element cannot set response-header-only protections such as `frame-ancestors`, HSTS or X-Frame-Options. The repository's `robots.txt` file is a crawler convention, not an authorization mechanism.
 
-The current implementation must not be used to protect private content or as the sole control for sensitive operations.
+The browser gate remains an experimental friction mechanism and must not be used to protect private content or as the sole control for sensitive operations. The separate archive API has its own authenticated ingestion boundary; that does not make the static Pages destination server-protected.
 
 ## Reporting
 

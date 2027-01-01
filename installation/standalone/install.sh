@@ -138,6 +138,27 @@ for current, dirs, files in os.walk(root, followlinks=False):
         if updated != original:
             with open(path, "w", encoding="utf-8", newline="") as handle: handle.write(updated)
             changed += 1
+
+# Remove only the EOG-owned robots block. Preserve the owner's directives.
+robots_path = os.path.join(root, "robots.txt")
+robots_created_marker = os.path.join(backup, "robots.txt.eog-created")
+robots_begin = "# EOG-INSTALL:ROBOTS:BEGIN"
+robots_end = "# EOG-INSTALL:ROBOTS:END"
+robots_pattern = re.compile(re.escape(robots_begin) + r".*?" + re.escape(robots_end), re.I | re.S)
+if os.path.isfile(robots_path) and not os.path.islink(robots_path):
+    with open(robots_path, encoding="utf-8") as handle:
+        original_robots = handle.read()
+    clean_robots = robots_pattern.sub("", original_robots).strip()
+    if clean_robots != original_robots.strip():
+        remaining = [line.strip() for line in clean_robots.splitlines() if line.strip() and not line.lstrip().startswith("#")]
+        if os.path.exists(robots_created_marker) and remaining == ["User-agent: *"]:
+            os.remove(robots_path)
+        else:
+            with open(robots_path, "w", encoding="utf-8", newline="\n") as handle:
+                handle.write(clean_robots + ("\n" if clean_robots else ""))
+if os.path.exists(robots_created_marker):
+    os.remove(robots_created_marker)
+
 print(f"Removed EOG page hooks from {changed} HTML file(s).")
 PY
   if [[ -f "$EOG_DIR/config.json" ]]; then

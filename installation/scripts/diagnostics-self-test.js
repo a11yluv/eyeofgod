@@ -280,6 +280,11 @@ check('Standalone diagnostics appends console entries', () => assert.match(creat
 check('Standalone diagnostics includes a concurrency cap', () => assert.match(creatorDiagnostics, /Math\.min\(6, selected\.length\)/));
 check('Installer documents robots backup path', () => assert.match(installer, /robots\.txt\.eog-original/));
 check('Installer removes the robots created marker', () => assert.match(installer, /os\.remove\(robots_created_marker\)/));
+check('Uninstall Python block removes its marked robots rules', () => {
+  const uninstallBlock = installer.slice(installer.indexOf('python3 - "$SITE_ROOT" "$BACKUP_DIR" "$EOG_URL" "$BASE_PATH" uninstall'), installer.indexOf("PY", installer.indexOf('python3 - "$SITE_ROOT" "$BACKUP_DIR" "$EOG_URL" "$BASE_PATH" uninstall')));
+  assert.match(uninstallBlock, /robots_pattern\.sub/);
+  assert.match(uninstallBlock, /robots\.txt\.eog-created/);
+});
 check('Installer blocks robots symlink modification', () => assert.match(installer, /Refusing to modify robots\.txt because it is a symbolic link/));
 check('Installer excludes the protected creator route from crawlers', () => assert.match(installer, /f"Disallow: \{eog_url\}\/creator\/"/));
 check('Installer allows its own static asset directory', () => assert.match(installer, /f"Allow: \{eog_url\}\/assets\/"/));

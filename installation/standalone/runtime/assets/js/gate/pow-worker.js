@@ -191,11 +191,35 @@ async function runRemaining(data) {
   });
 }
 
+async function runSystemSelfTest() {
+  const started = performance.now();
+  const known = hex(await digest(encoder.encode('abc')));
+  const random = new Uint8Array(32);
+  crypto.getRandomValues(random);
+  const randomOk = random.some(value => value !== 0);
+  const memory = new Uint32Array(64 * 1024);
+  memory[0] = 0x13579bdf;
+  memory[memory.length - 1] = 0x2468ace0;
+  const memoryOk = memory.byteLength === 262144 &&
+    memory[0] === 0x13579bdf && memory[memory.length - 1] === 0x2468ace0;
+  const bigIntOk = typeof BigInt === 'function' &&
+    ((BigInt(2) ** BigInt(64)) - BigInt(1)) === BigInt('18446744073709551615');
+  let sample = new Uint8Array(32);
+  for (let index = 0; index < 48; index++) sample = await digest(sample);
+  const hashBatchMs = Math.max(0.1, performance.now() - started);
+  const sha256KnownAnswer = known === 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad';
+  const ok = sha256KnownAnswer && randomOk && memoryOk && bigIntOk;
+  self.postMessage({
+    type:'self-test', ok, sha256KnownAnswer, bigInt:bigIntOk,
+    memory:memoryOk, random:randomOk, hashBatchMs
+  });
+}
+
 self.onmessage = async event => {
   try {
     const data = event.data || {};
     if (data.mode === 'self-test') {
-      self.postMessage({ type: 'self-test', ok: typeof crypto !== 'undefined' && !!crypto.subtle });
+      await runSystemSelfTest();
     } else if (data.mode === 'pow') {
       await runProofOfWork(data);
     } else if (data.mode === 'remaining') {

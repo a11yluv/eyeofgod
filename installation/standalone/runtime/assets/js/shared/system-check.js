@@ -1,0 +1,132 @@
+(() => {
+  'use strict';
+  const SHA256_ABC = 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad';
+  const WASM_PROBE = new Uint8Array([
+    0,97,115,109,1,0,0,0,1,5,1,96,0,1,127,3,2,1,0,
+    7,10,1,6,97,110,115,119,101,114,0,0,10,6,1,4,0,65,42,11
+  ]);
+  function toHex(bytes) {
+    return Array.from(new Uint8Array(bytes)).map(v => v.toString(16).padStart(2, '0')).join('');
+  }
+  async function checkMainCrypto() {
+    try {
+      if (!window.crypto || !window.crypto.subtle || typeof window.crypto.subtle.digest !== 'function') return false;
+      return toHex(await window.crypto.subtle.digest('SHA-256', new TextEncoder().encode('abc'))) === SHA256_ABC;
+    } catch (_) { return false; }
+  }
+  function checkSecureRandom() {
+    try {
+      if (!window.crypto || typeof window.crypto.getRandomValues !== 'function') return false;
+      return window.crypto.getRandomValues(new Uint8Array(32)).some(v => v !== 0);
+    } catch (_) { return false; }
+  }
+  function checkWasm() {
+    try {
+      if (typeof WebAssembly !== 'object' || typeof WebAssembly.Module !== 'function') return false;
+      const instance = new WebAssembly.Instance(new WebAssembly.Module(WASM_PROBE));
+      return typeof instance.exports.answer === 'function' && instance.exports.answer() === 42;
+    } catch (_) { return false; }
+  }
+  function checkBigInt() {
+    try {
+      return typeof BigInt === 'function' &&
+        ((BigInt(2) ** BigInt(64)) - BigInt(1)) === BigInt('18446744073709551615');
+    } catch (_) { return false; }
+  }
+  function checkMemory() {
+    try {
+      const memory = new Uint32Array(64 * 1024);
+      memory[0] = 0x13579bdf;
+      memory[memory.length - 1] = 0x2468ace0;
+      return memory.byteLength === 262144 && memory[0] === 0x13579bdf && memory[memory.length - 1] === 0x2468ace0;
+    } catch (_) { return false; }
+  }
+  function checkSessionStorage() {
+    const key = 'eyeofgod.system-check.' + Date.now();
+    try {
+      window.sessionStorage.setItem(key, 'ok');
+      const passed = window.sessionStorage.getItem(key) === 'ok';
+      window.sessionStorage.removeItem(key);
+      return passed;
+    } catch (_) {
+      try { window.sessionStorage.removeItem(key); } catch (_) {}
+      return false;
+    }
+  }
+  function planWorkload(hints, isPhone) {
+    const input = hints || {};
+    const rawCores = Number(input.hardwareConcurrency);
+    const cores = Number.isFinite(rawCores) && rawCores > 0 ? Math.min(64, Math.floor(rawCores)) : 2;
+    const rawMemory = Number(input.deviceMemory);
+    const memoryGiB = Number.isFinite(rawMemory) && rawMemory > 0 ? Math.min(64, rawMemory) : null;
+    const rawBatchMs = Number(input.workerHashBatchMs);
+    const hashBatchMs = Number.isFinite(rawBatchMs) && rawBatchMs >= 0 ? rawBatchMs : 0;
+    const saveData = input.saveData === true;
+    let workers = Math.min(4, Math.max(1, cores - 1));
+    if (isPhone || saveData || (memoryGiB !== null && memoryGiB <= 2) || hashBatchMs > 250) workers = 1;
+    else if ((memoryGiB !== null && memoryGiB <= 4) || hashBatchMs > 100) workers = Math.min(workers, 2);
+    let capacityTier = 'high';
+    if (isPhone || saveData || cores <= 2 || (memoryGiB !== null && memoryGiB <= 2) || hashBatchMs > 250) capacityTier = 'constrained';
+    else if (cores <= 4 || (memoryGiB !== null && memoryGiB <= 4) || hashBatchMs > 100) capacityTier = 'balanced';
+    return {capacityTier, recommendedWorkers: Math.max(1, Math.min(4, workers))};
+  }
+  async function checkWorker(workerUrl) {
+    const unavailable = {ok:false, roundTrip:false, crypto:false, bigInt:false, memory:false, hashBatchMs:null};
+    if (typeof Worker !== 'function' || !workerUrl) return unavailable;
+    return new Promise(resolve => {
+      let worker;
+      let settled = false;
+      const timer = window.setTimeout(() => finish(unavailable), 4000);
+      function finish(result) {
+        if (settled) return;
+        settled = true;
+        window.clearTimeout(timer);
+        if (worker) worker.terminate();
+        resolve(result);
+      }
+      try {
+        worker = new Worker(workerUrl);
+        worker.onmessage = event => {
+          const message = event.data || {};
+          if (message.type === 'error') return finish(unavailable);
+          if (message.type !== 'self-test') return;
+          finish({
+            ok:message.ok === true, roundTrip:true, crypto:message.sha256KnownAnswer === true,
+            bigInt:message.bigInt === true, memory:message.memory === true,
+            hashBatchMs:Number.isFinite(message.hashBatchMs) ? message.hashBatchMs : null
+          });
+        };
+        worker.onerror = () => finish(unavailable);
+        worker.postMessage({mode:'self-test'});
+      } catch (_) { finish(unavailable); }
+    });
+  }
+  async function run(options) {
+    const settings = options || {};
+    const mainSha256 = await checkMainCrypto();
+    const secureRandom = checkSecureRandom();
+    const webAssembly = checkWasm();
+    const bigInt = checkBigInt();
+    const memory = checkMemory();
+    const sessionStorage = checkSessionStorage();
+    const worker = await checkWorker(settings.workerUrl);
+    const plan = planWorkload({
+      hardwareConcurrency:navigator.hardwareConcurrency,
+      deviceMemory:navigator.deviceMemory,
+      saveData:!!(navigator.connection && navigator.connection.saveData === true),
+      workerHashBatchMs:worker.hashBatchMs
+    }, settings.isPhone === true);
+    const checks = {
+      mainSha256, secureRandom, workerRoundTrip:worker.roundTrip, workerSha256:worker.crypto,
+      workerBigInt:worker.bigInt, workerMemory:worker.memory, bigInt, memory,
+      sessionStorage, webAssembly
+    };
+    const required = ['mainSha256','secureRandom','workerRoundTrip','workerSha256','workerBigInt','workerMemory','bigInt','memory','sessionStorage'];
+    return {
+      version:1, ready:required.every(name => checks[name] === true), checks,
+      capacityTier:plan.capacityTier, recommendedWorkers:plan.recommendedWorkers,
+      workerHashBatchMs:worker.hashBatchMs
+    };
+  }
+  window.EOGSystemCheck = Object.freeze({version:1, run, planWorkload});
+})();

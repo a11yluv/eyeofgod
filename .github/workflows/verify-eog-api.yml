@@ -43,7 +43,7 @@ jobs:
           }
 
           const health = await get("/health");
-          assert.equal(health.version, "1.0.2");
+          assert.equal(health.version, "1.0.3");
 
           const status = await get("/api/v1/status");
           assert.equal(status.storageConfigured, true);

@@ -188,9 +188,9 @@ check('Live page loads the black theme stylesheet', () => assert.match(liveMarku
 check('Support page loads the black theme stylesheet', () => assert.match(supportMarkup, /assets\/css\/theme-black\.css\?v=1/));
 check('Black theme declares a dark browser color scheme', () => assert.match(blackTheme, /color-scheme:\s*dark/i));
 check('Black theme uses a pure black page canvas', () => assert.match(blackTheme, /background:\s*#000(?:;|\s)/i));
-check('Live diagnostics parses CSP directives by their directive name', () => assert.match(liveDiagnostics, /function cspTokens\(directiveName\)/));
+check('Live diagnostics parses CSP directives by their directive name', () => assert.match(liveDiagnostics, /function cspTokens\(directiveName, policy = siteCsp\)/));
 check('Live diagnostics checks CSP source lists exactly', () => assert.ok(liveDiagnostics.includes("cspIsExactly('script-src', [\"'self'\"])")));
-check('Failed CSP diagnostics report declared directive tokens', () => assert.match(liveDiagnostics, /Declared connect-src:/));
+check('Failed CSP diagnostics report declared directive tokens', () => assert.match(liveDiagnostics, /Enforcing policy connect-src:/));
 check('Live diagnostics JavaScript is cache-busted', () => assert.match(liveMarkup, /tests\/live-diagnostics\.js\?v=5/));
 
 const creatorDiagnostics = read('installation/standalone/runtime/creator/diagnostics.js');

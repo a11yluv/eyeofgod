@@ -41,7 +41,7 @@ test("ZIP archive round-trips JSONL content", () => {
   assert.ok(archive.byteLength > 0);
 });
 
-import { inspectData } from "../src/index.js";
+import { inspectData, inspectString } from "../src/index.js";
 
 test("sensitive data aliases are classified for PGP encryption", () => {
   for (const record of [
@@ -93,4 +93,50 @@ test("AWS Signature V4 HMAC helper matches RFC 4231 test case 1", async () => {
     hex,
     "b0344c61d8db38535ca8afceaf0bf12b881dc200c9833da726e9376c2e32cff7"
   );
+});
+
+test("URL-embedded EOG clearance tokens are rejected, including encoded URLs", () => {
+  for (const value of [
+    "https://example.invalid/site.html?eg=ABCDEFGH#top",
+    "/site.html?eg=23456789",
+    "/site.html?eg%3DABCDEFGH",
+    "referer=https%3A%2F%2Fexample.invalid%2F%3Feg%3DABCDEFGH",
+  ]) {
+    assert.throws(() => inspectString(value), /forbidden_log_value/);
+  }
+});
+
+test("bearer credentials, JWTs and private-key blocks are rejected from string values", () => {
+  for (const value of [
+    "Authorization: Bearer abcdefghijklmnopqrstuvwxyz123456",
+    "eyJabcdefgh.abcdefgh.abcdefgh",
+    "-----BEGIN PRIVATE KEY-----\nredacted\n-----END PRIVATE KEY-----",
+  ]) {
+    assert.throws(() => inspectString(value), /forbidden_log_value/);
+  }
+});
+
+test("sensitive URL, header and client address fields force PGP classification", () => {
+  for (const record of [
+    { requestUrl: "https://example.invalid/path" },
+    { referrer: "https://example.invalid/" },
+    { headers: { "user-agent": "Example Browser" } },
+    { clientIp: "192.0.2.2" },
+    { remoteAddress: "192.0.2.3" },
+    { forwardedFor: "192.0.2.4" },
+  ]) {
+    assert.equal(inspectData(record), true);
+  }
+});
+
+test("proof and API key fields are rejected from archives", () => {
+  for (const record of [
+    { eg: "ABCDEFGH" },
+    { clearance: "temporary" },
+    { proof: "proof-material" },
+    { apiKey: "secret" },
+    { csrf: "csrf-secret" },
+  ]) {
+    assert.throws(() => inspectData(record), /forbidden_log_field/);
+  }
 });

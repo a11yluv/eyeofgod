@@ -28,8 +28,9 @@ A fingerprint mismatch disables sensitive archive ingestion rather than silently
 2. The Worker rejects raw token/credential fields and determines whether the record is sensitive.
 3. Visitor records and records with user-data fields are encrypted using OpenPGP immediately.
 4. The pending record is held in D1. Sensitive queue payloads are already PGP ciphertext.
-5. Every 15 minutes, the Worker batches records by category and sensitivity, writes a ZIP archive to Hugging Face, and confirms the object exists with HEAD.
-6. Only after the uploaded archive is verified does the Worker delete the corresponding D1 queue rows. Failed uploads leave the queue rows for retry.
+5. Every 15 minutes, the Worker batches records by category and sensitivity, writes a ZIP archive to Hugging Face, and includes a manifest containing per-entry SHA-256 checksums and byte lengths.
+6. The Worker confirms the object with S3 HEAD and verifies the stored size (and returned SHA-256 metadata when supported). Only then are the corresponding D1 queue rows deleted. Failed uploads leave the queue rows for retry.
+7. Each scheduled or manual flush outcome is recorded in D1 `archive_runs`; the authenticated archive-status endpoint reports pending counts and the last run.
 
 Long-term bucket layout:
 
@@ -63,6 +64,10 @@ This is a replay/deduplication index, not a substitute for authentication or a s
 Archive ingestion and token checks require the server-side secret `EOG_INGEST_TOKEN`. It must never be included in GitHub Pages HTML or JavaScript. CORS is only a browser policy and is not authentication.
 
 GitHub Pages cannot expose its raw HTTP request logs to a separate Worker. The API can archive records sent by trusted server-side components, but complete visitor/crawler/bot access logs will require placing the relevant EOG request path behind a Cloudflare Worker/proxy. That integration is a separate rollout.
+
+## Server-side integration
+
+A dependency-free Fetch client is provided in `cloudflare-worker/client/`, with TypeScript declarations and tests. Use it only from a trusted server-side component. Never expose `EOG_INGEST_TOKEN` to public HTML or browser JavaScript. See the [API integration guide](api-reference.md) and [OpenAPI contract](../cloudflare-worker/openapi.yaml).
 
 ## Operational limits
 

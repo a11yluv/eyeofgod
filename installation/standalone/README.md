@@ -67,7 +67,7 @@ Add the canary links just inside the shared `<body>` opening tag:
 </nav>
 ```
 
-The script must be early in `<head>` so the browser hides the page before it is displayed. If your Content Security Policy blocks same-origin scripts or styles, allow the `/eyeofgod/` paths in the applicable policy.
+The script must be early in `<head>` so the browser hides the page before it is displayed. If your Content Security Policy blocks same-origin scripts or styles, allow the `/eyeofgod/` paths in the applicable policy. The effective response-header `script-src` directive must also include `'wasm-unsafe-eval'` so the gate can compile its WebAssembly proof kernel. This narrowly permits WebAssembly compilation; it does not enable general JavaScript string evaluation.
 
 ## Configure
 
@@ -78,7 +78,11 @@ Edit `/eyeofgod/config.json` on the host. The installer preserves your existing 
 - Bounded decoy workload limits.
 - Creator diagnostics metadata.
 
-The adaptive gate checks whether the browser is a phone. It cross-checks mobile User-Agent or browser device-hint claims against touch points, a coarse pointer and phone-sized screen measurements. A mobile User-Agent by itself is never enough: missing or conflicting signals are flagged as a likely mobile spoof and do not receive the phone shortcut.\n\nA consistently detected phone receives the lower-cost `phone` profile: one worker, a shorter hash chain, a 12-bit proof target, 12 MiB of working memory and smaller follow-up calculations. Other visitors use `standard`; suspicious browser automation signals still use the existing elevated profiles. These checks are browser-side heuristics, not proof of device identity: sophisticated device emulation can reproduce several signals, so do not use them as server-side authorization.\n\nThe default standard profile is the normal non-phone visitor path. The higher profiles can consume substantially more CPU and memory; don't increase them casually.
+The adaptive gate checks whether the browser is a phone. It cross-checks mobile User-Agent or browser device-hint claims against touch points, a coarse pointer and phone-sized screen measurements. A mobile User-Agent by itself is never enough: missing or conflicting signals are flagged as a likely mobile spoof and do not receive the phone shortcut.
+
+A consistently detected phone receives the lower-cost `phone` profile: one worker, a shorter hash chain, a 12-bit proof target, 12 MiB of working memory and smaller follow-up calculations. Other visitors use `standard`; suspicious browser automation signals still use the existing elevated profiles. These checks are browser-side heuristics, not proof of device identity: sophisticated device emulation can reproduce several signals, so do not use them as server-side authorization.
+
+The default standard profile is the normal non-phone visitor path. The higher profiles can consume substantially more CPU and memory; don't increase them casually.
 
 ## Upgrade and remove
 

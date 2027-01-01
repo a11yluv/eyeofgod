@@ -2,7 +2,14 @@
   'use strict';
 
   function createSessionStore(storage) {
-    const target = storage || window.sessionStorage;
+    let target = storage || null;
+    if (!target) {
+      try {
+        target = typeof window !== 'undefined' ? window.sessionStorage : null;
+      } catch (_) {
+        target = null;
+      }
+    }
     return Object.freeze({
       read(key) {
         try { return target.getItem(key); } catch (_) { return null; }

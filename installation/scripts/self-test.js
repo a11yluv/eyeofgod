@@ -11,6 +11,7 @@ const checkClearance = require('./clearance-guard');
 const issueClearance = require('./clearance-issue');
 const addDisallowRules = require('./robots-builder');
 const buildPolicy = require('./csp-builder');
+const createSessionStore = require('./session-store');
 
 function run() {
   assert.equal(validateConfig(defaults).valid, true);
@@ -24,7 +25,28 @@ function run() {
   assert.equal(checkClearance(clearance, 'AAAAAAAA', 9).valid, false);
   assert.match(addDisallowRules('User-agent: *\n', ['/admin.html']), /Disallow: \/admin.html/);
   assert.match(buildPolicy({ catImageService: true }), /cataas\.com/);
+  const baselinePolicy = buildPolicy();
+  assert.match(baselinePolicy, /script-src 'self' 'wasm-unsafe-eval'/);
+  assert.equal(baselinePolicy.includes("'unsafe-eval'"), false);
   assert.equal(defaults.honeypots.bodies.stageName, 'THE BODIES');
+  const unavailableStore = createSessionStore();
+  assert.equal(unavailableStore.read('missing'), null);
+  assert.equal(unavailableStore.write('key', 'value'), false);
+  const previousWindow = global.window;
+  try {
+    Object.defineProperty(global, 'window', {
+      configurable: true,
+      value: Object.defineProperty({}, 'sessionStorage', {
+        get() { throw new Error('storage blocked'); }
+      })
+    });
+    const blockedStore = createSessionStore();
+    assert.equal(blockedStore.read('missing'), null);
+    assert.equal(blockedStore.write('key', 'value'), false);
+  } finally {
+    if (previousWindow === undefined) delete global.window;
+    else Object.defineProperty(global, 'window', { configurable: true, writable: true, value: previousWindow });
+  }
   process.stdout.write('EOG installation library self-test passed.\n');
 }
 

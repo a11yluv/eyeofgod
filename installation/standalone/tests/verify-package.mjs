@@ -59,6 +59,10 @@ const htmlFiles = ['gate.html','verified.html','admin.html','v2/admin.html','cre
 for (const file of htmlFiles) {
   try {
     const html = await readFile(path.join(runtime, file), 'utf8');
+    if (file === 'gate.html') {
+      if (!/script-src[^;]*'wasm-unsafe-eval'/.test(html)) errors.push('runtime/gate.html CSP must allow WebAssembly compilation.');
+      if (/script-src[^;]*'unsafe-eval'/.test(html)) errors.push('runtime/gate.html CSP must not allow general JavaScript eval.');
+    }
     const refs = [...html.matchAll(/(?:src|href)="([^"]+)"/g)].map(match => match[1]);
     for (const ref of refs) {
       if (/^(?:[a-z]+:|#|\/\/|data:)/i.test(ref)) continue;

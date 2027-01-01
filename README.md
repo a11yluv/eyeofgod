@@ -105,7 +105,7 @@ The worker allows one instance per page, limits working memory to 16 MiB, yields
 
 ## Installation library
 
-The 18 scripts in `installation/scripts/` provide reusable building blocks for configuration generation and validation, Base32 tokens, session storage, clearance checks, honeypot integration, worker workloads, CSP generation, crawler rules and installation checks.
+The 20 JavaScript files in `installation/scripts/` include 18 reusable utilities for configuration generation and validation, Base32 tokens, session storage, clearance checks, honeypot integration, worker workloads, CSP generation, crawler rules and installation checks, plus two EPoW/HTE integration self-tests.
 
 The library uses built-in Node.js APIs and has no third-party package dependencies. From the repository root, run:
 

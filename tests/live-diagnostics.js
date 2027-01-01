@@ -292,7 +292,7 @@
       name: 'Diagnostics stylesheet is loaded',
       description: 'Checks that the stylesheet for the diagnostics table has been loaded.',
       run: () => {
-        const link = document.querySelector('link[href*="tests/panel.css"]');
+        const link = document.querySelector('link[href*="tests/compact-diagnostics.css"]');
         return Boolean(link && link.sheet);
       }
     },
@@ -603,7 +603,7 @@
       case 'Main stylesheet is loaded':
         return document.querySelector('link[href*="assets/css/site.css"]')?.sheet ? 'Main site stylesheet is loaded.' : 'Main site stylesheet is not loaded.';
       case 'Diagnostics stylesheet is loaded':
-        return document.querySelector('link[href*="tests/panel.css"]')?.sheet ? 'Diagnostics stylesheet is loaded.' : 'Diagnostics stylesheet is not loaded.';
+        return document.querySelector('link[href*="tests/compact-diagnostics.css"]')?.sheet ? 'Diagnostics stylesheet is loaded.' : 'Diagnostics stylesheet is not loaded.';
       case 'Site session guard initialized':
         return 'Reset function: ' + typeof window.eyeOfGodResetVerification +
           '; verified class: ' + document.documentElement.classList.contains('eyeofgod-verified') + '.';

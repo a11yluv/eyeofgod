@@ -13,6 +13,8 @@ const wasm = fs.readFileSync(require.resolve('../../assets/wasm/epow-kernel.wasm
 const wasmBuffer = wasm.buffer.slice(wasm.byteOffset, wasm.byteOffset + wasm.byteLength);
 const hostedGate = fs.readFileSync(require.resolve('../../index.html'), 'utf8');
 const standaloneGate = fs.readFileSync(require.resolve('../standalone/runtime/gate.html'), 'utf8');
+const liveDiagnostics = fs.readFileSync(require.resolve('../../tests/live-diagnostics.js'), 'utf8');
+const sitePage = fs.readFileSync(require.resolve('../../site.html'), 'utf8');
 
 assert.equal(standaloneSource, source, 'Standalone HTE checks must match hosted HTE checks.');
 assert.equal(standaloneWorkerSource, workerSource, 'Standalone EPoW worker must match hosted EPoW worker.');
@@ -22,6 +24,18 @@ assert.match(workerSource, /pbkdf2KnownAnswer/);
 assert.ok(workerSource.includes('loadEpowKernel(wasmUrl)'));
 assert.match(hostedGate, /script-src 'self' 'wasm-unsafe-eval'/, 'Hosted gate CSP must allow WebAssembly compilation.');
 assert.match(standaloneGate, /script-src 'self' 'wasm-unsafe-eval'/, 'Standalone gate CSP must allow WebAssembly compilation.');
+
+const diagnosticsCount = (liveDiagnostics.match(/^\s*area:\s*'/gm) || []).length;
+assert.equal(diagnosticsCount, 54, 'The live diagnostics page should register all 54 current tests.');
+assert.ok(sitePage.includes('CHECKING ' + diagnosticsCount + ' TESTS'), 'Initial diagnostics status should match the registered test count.');
+assert.ok(sitePage.includes('All diagnostics — ' + diagnosticsCount + ' tests'), 'The all-tests option should match the registered test count.');
+const stylesheetTestStart = liveDiagnostics.indexOf("name: 'Diagnostics stylesheet is loaded'");
+const stylesheetTestEnd = liveDiagnostics.indexOf('    },', stylesheetTestStart);
+const stylesheetTest = liveDiagnostics.slice(stylesheetTestStart, stylesheetTestEnd);
+const stylesheetRef = stylesheetTest.match(/querySelector\('link\[href\*="([^"]+)"\]'\)/);
+assert.ok(stylesheetRef, 'Diagnostics stylesheet test must declare the stylesheet it checks.');
+const pageStylesheets = Array.from(sitePage.matchAll(/<link\b[^>]*href="([^"]+)"/g), match => match[1]);
+assert.ok(pageStylesheets.some(href => href.includes(stylesheetRef[1])), 'The diagnostics stylesheet test must point to a stylesheet loaded by site.html.');
 
 const sandbox = {window:{}};
 vm.runInNewContext(source, sandbox, {filename:'system-check.js'});

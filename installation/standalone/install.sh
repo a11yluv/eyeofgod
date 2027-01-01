@@ -71,9 +71,17 @@ if [[ ! "$BASE_PATH" =~ ^/[A-Za-z0-9._~/-]*$ ]]; then
   echo "ERROR: --base-path must be an absolute URL path containing only letters, numbers, / . _ ~ -." >&2
   exit 2
 fi
+if [[ "$BASE_PATH" =~ (^|/)\.\.?(/|$) ]]; then
+  echo "ERROR: --base-path must not contain . or .. path segments." >&2
+  exit 2
+fi
 if [[ "$BASE_PATH" != "/" ]]; then BASE_PATH="${BASE_PATH%/}"; fi
 if [[ "$REF" =~ [^A-Za-z0-9._/-] ]]; then
   echo "ERROR: --ref contains unsupported characters." >&2
+  exit 2
+fi
+if [[ "$REF" =~ (^|/)\.\.?(/|$) ]]; then
+  echo "ERROR: --ref must not contain . or .. path segments." >&2
   exit 2
 fi
 
@@ -99,6 +107,8 @@ for current, dirs, files in os.walk(root, followlinks=False):
     for name in files:
         if not name.lower().endswith((".html", ".htm")): continue
         path = os.path.join(current, name)
+        if os.path.islink(path):
+            continue
         try:
             original = open(path, encoding="utf-8").read()
         except (UnicodeDecodeError, OSError):
@@ -216,6 +226,9 @@ for current, dirs, files in os.walk(root, followlinks=False):
     for name in files:
         if not name.lower().endswith((".html", ".htm")): continue
         path = os.path.join(current, name)
+        if os.path.islink(path):
+            skipped += 1
+            continue
         try:
             with open(path, encoding="utf-8") as handle: original = handle.read()
         except (UnicodeDecodeError, OSError):

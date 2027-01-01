@@ -115,9 +115,9 @@ if ((UNINSTALL)); then
     echo "No managed Eye of God installation found at $EOG_DIR."
     exit 0
   fi
-  python3 - "$SITE_ROOT" "$BACKUP_DIR" "$EOG_URL" uninstall <<'PY'
+  python3 - "$SITE_ROOT" "$BACKUP_DIR" "$EOG_URL" "$BASE_PATH" uninstall <<'PY'
 import os, re, sys
-root, backup, eog_url, mode = sys.argv[1:]
+root, backup, eog_url, base_path, mode = sys.argv[1:]
 ignored = {".git", ".eog-backups", "eyeofgod", "node_modules", "vendor", "bower_components"}
 head_pattern = re.compile(r"\s*<!-- EOG-INSTALL:HEAD:BEGIN -->.*?<!-- EOG-INSTALL:HEAD:END -->", re.I | re.S)
 body_pattern = re.compile(r"\s*<!-- EOG-INSTALL:BODY:BEGIN -->.*?<!-- EOG-INSTALL:BODY:END -->", re.I | re.S)
@@ -227,7 +227,7 @@ fi
 
 printf 'managed\n' > "$EOG_DIR/.eog-managed"
 
-python3 - "$SITE_ROOT" "$BACKUP_DIR" "$EOG_URL" install <<'PY'
+python3 - "$SITE_ROOT" "$BACKUP_DIR" "$EOG_URL" "$BASE_PATH" install <<'PY'
 import os, re, shutil, sys
 root, backup, eog_url, mode = sys.argv[1:]
 ignored = {".git", ".eog-backups", "eyeofgod", "node_modules", "vendor", "bower_components"}
@@ -289,6 +289,65 @@ for current, dirs, files in os.walk(root, followlinks=False):
         if updated != original:
             with open(path, "w", encoding="utf-8", newline="") as handle: handle.write(updated)
             changed += 1
+
+# Reversible, marker-scoped crawler rules. Never replace the site's own rules.
+robots_path = os.path.join(root, "robots.txt")
+robots_created_marker = os.path.join(backup, "robots.txt.eog-created")
+robots_backup = os.path.join(backup, "robots.txt.eog-original")
+robots_begin = "# EOG-INSTALL:ROBOTS:BEGIN"
+robots_end = "# EOG-INSTALL:ROBOTS:END"
+robots_pattern = re.compile(re.escape(robots_begin) + r".*?" + re.escape(robots_end), re.I | re.S)
+
+if mode == "install":
+    if os.path.islink(robots_path):
+        raise SystemExit("Refusing to modify robots.txt because it is a symbolic link.")
+    existed = os.path.isfile(robots_path)
+    os.makedirs(backup, exist_ok=True)
+    if existed and not os.path.exists(robots_backup):
+        shutil.copy2(robots_path, robots_backup)
+    if not existed:
+        open(robots_created_marker, "a", encoding="utf-8").close()
+        original_robots = "User-agent: *\n"
+    else:
+        with open(robots_path, encoding="utf-8") as handle:
+            original_robots = handle.read()
+    clean_robots = robots_pattern.sub("", original_robots).strip("\n")
+    lines = clean_robots.splitlines()
+    eog_rules = [
+        robots_begin,
+        f"Disallow: {eog_url}/admin.html",
+        f"Disallow: {eog_url}/v2/admin.html",
+        f"Disallow: {eog_url}/creator/",
+        f"Allow: {eog_url}/assets/",
+        "Disallow: /*?eg=",
+        "Disallow: /*&eg=",
+        robots_end,
+    ]
+    wildcard_starts = [i for i, line in enumerate(lines) if re.match(r"^\s*User-agent:\s*\*\s*$", line, re.I)]
+    if wildcard_starts:
+        start = wildcard_starts[-1]
+        end = next((i for i in range(start + 1, len(lines)) if re.match(r"^\s*User-agent:", lines[i], re.I)), len(lines))
+        lines[end:end] = eog_rules
+    else:
+        if lines and lines[-1].strip():
+            lines.append("")
+        lines.extend(["User-agent: *"] + eog_rules)
+    with open(robots_path, "w", encoding="utf-8", newline="\n") as handle:
+        handle.write("\n".join(lines).rstrip() + "\n")
+elif mode == "uninstall" and os.path.isfile(robots_path) and not os.path.islink(robots_path):
+    with open(robots_path, encoding="utf-8") as handle:
+        original_robots = handle.read()
+    clean_robots = robots_pattern.sub("", original_robots).strip()
+    if clean_robots != original_robots.strip():
+        remaining = [line.strip() for line in clean_robots.splitlines() if line.strip() and not line.lstrip().startswith("#")]
+        if os.path.exists(robots_created_marker) and remaining == ["User-agent: *"]:
+            os.remove(robots_path)
+        else:
+            with open(robots_path, "w", encoding="utf-8", newline="\n") as handle:
+                handle.write(clean_robots + ("\n" if clean_robots else ""))
+    if os.path.exists(robots_created_marker):
+        os.remove(robots_created_marker)
+
 print(f"Eye of God page hooks installed in {changed} HTML file(s); skipped {skipped} file(s) without a usable head/body.")
 if changed == 0:
     print("No static HTML pages were patched. The runtime is installed; add the documented hooks to your shared template.")
@@ -298,7 +357,7 @@ echo
 echo "Eye of God installed."
 echo "Site root: $SITE_ROOT"
 echo "Gate runtime: $EOG_URL/"
-echo "Original HTML backups: $BACKUP_DIR/"
+echo "Original HTML and robots.txt backups: $BACKUP_DIR/"
 echo "Open your existing website; its normal URL and page content stay in place."
 echo
 echo "To remove EOG later:"

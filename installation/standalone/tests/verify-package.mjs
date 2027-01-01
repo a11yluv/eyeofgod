@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const runtime = path.join(root, 'runtime');
 const required = [
-  'README.md', 'install.sh', 'tests/installer-test.sh',
+  'README.md', 'install.sh', 'setup.bat', 'tests/installer-test.sh',
   'runtime/config.json', 'runtime/gate.html', 'runtime/verified.html',
   'runtime/protect.js', 'runtime/protect.css', 'runtime/admin.html', 'runtime/v2/admin.html',
   'runtime/assets/css/index.css', 'runtime/assets/css/admin.css', 'runtime/assets/css/verified.css',

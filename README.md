@@ -6,6 +6,8 @@ The public static site remains dependency-free at visitor runtime: a minimal mon
 
 ## Standalone install package
 
+Windows users can run `installation/standalone/setup.bat` after installing Git for Windows (Git Bash). The batch launcher forwards to the same standalone installer used on Linux/macOS.
+
 For the installer that adds EOG in front of an existing site, see [`installation/standalone/`](installation/standalone/README.md). It downloads the runtime, patches existing static HTML pages with reversible hooks, preserves their URLs/content, backs up changes, and supports uninstall. It also includes the gate, honeypots, eye assets, config, creator diagnostics and installer tests. The creator dashboard is published only with a server-side password file.
 
 ## Get it running

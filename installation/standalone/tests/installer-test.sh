@@ -10,6 +10,7 @@ printf '<!doctype html><html><head></head><body><p>Original article</p></body></
 printf '<!doctype html><html><head><title>External page</title></head><body><p>Outside document root</p></body></html>\n' > "$TEMP/external.html"
 ln -s "$TEMP/external.html" "$SITE/external.html"
 cp "$SITE/index.html" "$TEMP/original-index.html"
+printf 'User-agent: *\nDisallow: /private/\n' > "$SITE/robots.txt"
 
 if bash "$ROOT/install.sh" --package-dir "$ROOT" --site-root "$SITE" --base-path /safe/../outside --skip-creator-dashboard >/dev/null 2>&1; then
   echo "Installer accepted a parent-directory base path." >&2
@@ -46,6 +47,12 @@ bash "$ROOT/install.sh" --package-dir "$ROOT" --site-root "$SITE" --base-path /d
 test -f "$SITE/demo/nested/eyeofgod/gate.html"
 test -f "$SITE/demo/nested/eyeofgod/config.json"
 test -f "$SITE/.eog-backups/index.html.eog-original"
+test -f "$SITE/.eog-backups/robots.txt.eog-original"
+grep -q 'Disallow: /demo/nested/eyeofgod/admin.html' "$SITE/robots.txt"
+grep -q 'Disallow: /*?eg=' "$SITE/robots.txt"
+grep -q 'Allow: /demo/nested/eyeofgod/assets/' "$SITE/robots.txt"
+grep -q 'Disallow: /private/' "$SITE/robots.txt"
+! grep -q 'pow-worker.js' "$SITE/robots.txt"
 grep -q 'href="/demo/nested/eyeofgod/protect.css?v=1"' "$SITE/index.html"
 grep -q 'src="/demo/nested/eyeofgod/protect.js?v=1"' "$SITE/index.html"
 grep -q 'href="/demo/nested/eyeofgod/admin.html"' "$SITE/about/index.htm"
@@ -68,6 +75,8 @@ grep -q 'Outside document root' "$TEMP/external.html"
 ! grep -q 'EOG-INSTALL:' "$TEMP/external.html"
 test ! -e "$SITE/demo/nested/eyeofgod"
 test -f "$SITE/.eog-backups/index.html.eog-original"
+! grep -q 'EOG-INSTALL:ROBOTS:' "$SITE/robots.txt"
+grep -q 'Disallow: /private/' "$SITE/robots.txt"
 
 # A CMS/server-rendered site can stage the runtime before adding shared template hooks.
 CMS_SITE="$TEMP/cms"
@@ -77,5 +86,6 @@ bash "$ROOT/install.sh" --package-dir "$ROOT" --site-root "$CMS_SITE" --base-pat
 test -f "$CMS_SITE/portal/eyeofgod/protect.js"
 bash "$ROOT/install.sh" --package-dir "$ROOT" --site-root "$CMS_SITE" --base-path /portal --uninstall
 test ! -e "$CMS_SITE/portal/eyeofgod"
+test ! -e "$CMS_SITE/robots.txt"
 
 echo "Standalone installer test passed (nested base path, symlink rejection, creator auth preflight, CMS staging, upgrade, and uninstall)."

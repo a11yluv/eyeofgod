@@ -2,6 +2,16 @@
 
 **This is an installer, not a replacement website.** It places the EOG runtime in a small `/eyeofgod/` folder, then adds a reversible hook to your existing HTML pages. Visitors keep the same website, URLs, page names and content. When a tab has no valid EOG clearance, it is sent through the Eye of God gate and returned to the exact page it originally requested.
 
+## Windows setup
+
+Install [Git for Windows](https://git-scm.com/download/win), then open Command Prompt in the extracted standalone package and run:
+
+```bat
+setup.bat --site-root "C:\inetpub\wwwroot"
+```
+
+Or double-click `setup.bat` and enter the website document root and optional URL prefix when prompted. The batch launcher calls the same tested `install.sh` as Linux/macOS; it does not maintain a separate Windows-only install path. Git Bash is required. Run `setup.bat --help` to see the supported arguments.
+
 ## The easy install
 
 Run this on the web host (SSH or the hosting provider's terminal). It downloads the runtime from this repository and installs it into your existing site:
@@ -19,7 +29,7 @@ For a site hosted under a URL prefix such as `https://example.com/docs/`, add th
 sudo bash eog-install.sh --site-root /var/www/html --base-path /docs
 ```
 
-The installer downloads EOG, places the runtime at `/eyeofgod/` (or `/docs/eyeofgod/`), backs up each page it changes, and adds the gate hook to every `.html` and `.htm` file it finds. It skips the EOG runtime, backups, Git metadata, package directories and common dependency folders. It does not rename your `index.html`, replace your home page, or create a new destination website.
+The installer downloads EOG, places the runtime at `/eyeofgod/` (or `/docs/eyeofgod/`), backs up each page it changes, and adds the gate hook to every `.html` and `.htm` file it finds. It also adds a clearly marked EOG block to the existing `robots.txt`: decoy/creator routes and clearance-query variants are excluded, while runtime assets remain allowed. Uninstall removes only that marked block and preserves the site's other crawler rules. It skips the EOG runtime, backups, Git metadata, package directories and common dependency folders. It does not rename your `index.html`, replace your home page, or create a new destination website.
 
 After installation, open your **normal existing site URL**. The first visit in a new tab should pass through EOG; after successful verification, the browser returns to that same page, including its path and query string.
 

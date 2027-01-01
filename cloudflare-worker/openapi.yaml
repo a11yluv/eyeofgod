@@ -1,0 +1,97 @@
+openapi: 3.1.0
+info:
+  title: Eye of God Archive API
+  version: 1.1.0
+  description: Authenticated server-side ingestion, PGP-encrypted user-data archives, compressed log archives and token-fingerprint checks.
+servers:
+  - url: https://eog-api.eyeofgods.workers.dev
+security:
+  - bearerAuth: []
+paths:
+  /health:
+    get:
+      security: []
+      summary: Worker health
+      responses:
+        "200": { description: Worker is responding. }
+  /api/v1/status:
+    get:
+      security: []
+      summary: Configuration and capability status
+      responses:
+        "200": { description: Non-secret configuration status. }
+  /api/v1/storage/status:
+    get:
+      security: []
+      summary: Hugging Face S3 connectivity probe
+      responses:
+        "200": { description: Storage listing succeeded. }
+        "502": { description: Storage could not be reached. }
+  /api/v1/crypto/status:
+    get:
+      security: []
+      summary: Validate the configured OpenPGP recipient
+      responses:
+        "200": { description: Public key parsed and fingerprint matched. }
+        "503": { description: Recipient key unavailable or invalid. }
+  /api/v1/archive/status:
+    get:
+      summary: Pending archive queue and last flush outcome
+      responses:
+        "200": { description: Queue counts and most recent archive run. }
+        "401": { description: Missing or invalid bearer token. }
+  /api/v1/archive/ingest:
+    post:
+      summary: Submit one archive record
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [category, data]
+              properties:
+                category:
+                  type: string
+                  enum: [visitors, crawler, bots, errors, audit]
+                sensitive: { type: boolean }
+                data: { type: object }
+            example:
+              category: crawler
+              data: { path: /robots.txt, method: GET, status: 200, durationMs: 15 }
+      responses:
+        "202": { description: Record accepted into the D1 staging queue. }
+        "400": { description: Invalid category or forbidden credential field/value. }
+        "401": { description: Missing or invalid bearer token. }
+        "413": { description: Request or record exceeds the configured size limit. }
+        "503": { description: Required cryptographic configuration is missing. }
+  /api/v1/archive/flush:
+    post:
+      summary: Flush pending records to Hugging Face now
+      responses:
+        "200": { description: Uploaded and verified archives. }
+        "401": { description: Missing or invalid bearer token. }
+        "502": { description: Upload failed; unarchived D1 rows are retained. }
+  /api/v1/tokens/check:
+    post:
+      summary: Store a keyed fingerprint for token reuse detection
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token]
+              properties:
+                token: { type: string, minLength: 8, maxLength: 512 }
+      responses:
+        "200": { description: HMAC fingerprint stored and reuse result returned. }
+        "400": { description: Invalid token input. }
+        "401": { description: Missing or invalid bearer token. }
+        "503": { description: Token HMAC key is missing or too short. }
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: EOG_INGEST_TOKEN

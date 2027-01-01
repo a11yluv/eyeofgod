@@ -134,7 +134,7 @@ For local maintenance, use Node.js 20 or later and run the three commands in the
 
 ## Documentation and contributing
 
-Start at [the documentation index](guides/README.md). Contributions and local validation steps are described in [CONTRIBUTING.md](CONTRIBUTING.md). Security boundaries and responsible reporting are covered in [SECURITY.md](SECURITY.md) and [the security and privacy guide](guides/security-and-privacy.md).
+Start at [the documentation index](guides/README.md). The server-side archive API and its client are documented in [the API integration guide](guides/api-reference.md). Contributions and local validation steps are described in [CONTRIBUTING.md](CONTRIBUTING.md). Security boundaries and responsible reporting are covered in [SECURITY.md](SECURITY.md) and [the security and privacy guide](guides/security-and-privacy.md).
 
 ## Security and privacy boundaries
 

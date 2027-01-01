@@ -138,15 +138,24 @@
 
           <div class="diagnostics-overview">
             <div>
-              <p class="diagnostics-count" id="diagnostics-summary" role="status" aria-live="polite">CHECKING 54 TESTS</p>
+              <p class="diagnostics-count" id="diagnostics-summary" role="status" aria-live="polite">CHECKING 100+ TESTS</p>
               <p class="diagnostics-updated" id="diagnostics-updated">Preparing first scan…</p>
             </div>
             <div class="diagnostics-actions">
               <label class="diagnostics-select-label" for="diagnostics-choice">SELECT DIAGNOSTIC</label>
               <select class="diagnostics-select" id="diagnostics-choice" aria-label="Choose a diagnostic to run">
-                <option value="all">All diagnostics — 54 tests</option>
+                <option value="all">All diagnostics — 100+ tests</option>
+              </select>
+              <label class="diagnostics-select-label" for="diagnostics-filter">SHOW RESULTS</label>
+              <select class="diagnostics-select" id="diagnostics-filter" aria-label="Filter diagnostics results">
+                <option value="all">All results</option>
+                <option value="pass">Passed</option>
+                <option value="fail">Failed</option>
+                <option value="wait">Not run</option>
               </select>
               <button class="diagnostics-run" id="diagnostics-run" type="button">RUN SELECTED</button>
+              <button class="diagnostics-run" id="diagnostics-export" type="button">EXPORT CSV</button>
+              <button class="diagnostics-run" id="diagnostics-copy-console" type="button">COPY CONSOLE</button>
             </div>
           </div>
 
@@ -168,7 +177,12 @@
             </table>
           </div>
 
-          <p class="diagnostics-footnote">YES = the check passed. NO = the check failed or the required capability/resource was unavailable. Fast checks refresh every 10 seconds; resource checks refresh every 60 seconds.</p>
+          <details class="diagnostics-console" id="diagnostics-console-panel">
+            <summary>DIAGNOSTICS CONSOLE <span id="diagnostics-console-count">0 entries</span></summary>
+            <p class="diagnostics-footnote">Timestamped PASS/FAIL output for each test. Failures include the actual exception or unmet condition.</p>
+            <pre id="diagnostics-console-output" aria-live="polite">Waiting for diagnostics…</pre>
+          </details>
+          <p class="diagnostics-footnote">YES = the check passed. NO = the check failed or the required capability/resource was unavailable. Fast checks refresh every 10 seconds; resource checks refresh every 60 seconds; extended checks run on demand or during a full scan.</p>
         </div>
       </section>
 

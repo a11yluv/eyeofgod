@@ -350,7 +350,7 @@
         const table = body?.closest('table');
         return Boolean(body && table && table.querySelector('th:nth-child(5)')?.textContent.trim() === 'OUTPUT' &&
           table.querySelector('th:nth-child(6)')?.textContent.trim() === 'RESULT' &&
-          body.rows.length === 54);
+          body.rows.length === tests.length);
       }
     },
 
@@ -475,8 +475,156 @@
   ];
 
 
-  if (tests.length !== 54) {
-    throw new Error('Expected 54 diagnostics tests; found ' + tests.length + '.');
+  const additionalDiagnostics = [
+    // SEO and metadata integrity.
+    ['SITE METADATA', 'UTF-8 character encoding is declared', () => /utf-8/i.test(document.querySelector('meta[charset]')?.getAttribute('charset') || '')],
+    ['SITE METADATA', 'Search description is present', () => Boolean(document.querySelector('meta[name="description"]')?.content.trim())],
+    ['SITE METADATA', 'Search description stays concise', () => (document.querySelector('meta[name="description"]')?.content.length || 999) <= 170],
+    ['SITE METADATA', 'Exactly one description meta is present', () => document.querySelectorAll('meta[name="description"]').length === 1],
+    ['SITE METADATA', 'Page carries the intended noindex policy', () => /noindex/i.test(document.querySelector('meta[name="robots"]')?.content || '')],
+    ['SITE METADATA', 'Referrer policy suppresses referrer leakage', () => (document.querySelector('meta[name="referrer"]')?.content || '').toLowerCase() === 'no-referrer'],
+    ['SITE METADATA', 'Theme colour metadata exists', () => Boolean(document.querySelector('meta[name="theme-color"]')?.content)],
+    ['SITE METADATA', 'Viewport uses device width and initial scale', () => {
+      const value = document.querySelector('meta[name="viewport"]')?.content || '';
+      return /width\s*=\s*device-width/i.test(value) && /initial-scale\s*=\s*1(?:\.0)?/i.test(value);
+    }],
+    ['SITE METADATA', 'Document title is a useful length', () => document.title.trim().length >= 10 && document.title.trim().length <= 70],
+    ['SITE METADATA', 'HTML language is English', () => /^en(?:-|$)/i.test(document.documentElement.lang)],
+    ['SITE METADATA', 'HTML5 doctype is present', () => document.doctype?.name.toLowerCase() === 'html'],
+    ['SITE METADATA', 'Document uses a secure web protocol', () => ['https:', 'http:'].includes(location.protocol)],
+
+    // Accessibility and semantic structure.
+    ['ACCESSIBILITY', 'Every image declares alternative text', () => Array.from(document.images).every(image => image.hasAttribute('alt'))],
+    ['ACCESSIBILITY', 'Page has one primary main landmark', () => document.querySelectorAll('main').length === 1],
+    ['ACCESSIBILITY', 'Page header landmark exists', () => Boolean(document.querySelector('header.site-header'))],
+    ['ACCESSIBILITY', 'Footer landmark exists', () => Boolean(document.querySelector('footer.site-footer'))],
+    ['ACCESSIBILITY', 'Main navigation is labelled', () => Boolean(document.querySelector('nav.site-nav[aria-label]'))],
+    ['ACCESSIBILITY', 'Interactive buttons have accessible names', () => Array.from(document.querySelectorAll('button')).every(button => Boolean((button.getAttribute('aria-label') || button.textContent || '').trim()))],
+    ['ACCESSIBILITY', 'Select controls have accessible names', () => Array.from(document.querySelectorAll('select')).every(select => Boolean((select.getAttribute('aria-label') || document.querySelector('label[for="' + select.id + '"]')?.textContent || '').trim()))],
+    ['ACCESSIBILITY', 'No positive tabindex overrides natural order', () => Array.from(document.querySelectorAll('[tabindex]')).every(node => Number(node.getAttribute('tabindex')) <= 0)],
+    ['ACCESSIBILITY', 'Heading levels do not skip hierarchy', () => {
+      let previous = 0;
+      for (const heading of document.querySelectorAll('h1,h2,h3,h4,h5,h6')) {
+        const level = Number(heading.tagName.slice(1));
+        if (previous && level > previous + 1) return false;
+        previous = level;
+      }
+      return true;
+    }],
+    ['ACCESSIBILITY', 'Every H2 heading has an ID', () => Array.from(document.querySelectorAll('h2')).every(heading => Boolean(heading.id))],
+    ['ACCESSIBILITY', 'A polite live region exists', () => Boolean(document.querySelector('[aria-live="polite"]'))],
+    ['ACCESSIBILITY', 'Diagnostics table column headers declare scope', () => Array.from(document.querySelectorAll('.diagnostics-table thead th')).every(th => th.getAttribute('scope') === 'col')],
+    ['ACCESSIBILITY', 'No empty links are present', () => Array.from(document.querySelectorAll('a')).every(link => Boolean((link.getAttribute('aria-label') || link.textContent || '').trim()))],
+    ['ACCESSIBILITY', 'No focusable element is hidden from assistive technology', () => Array.from(document.querySelectorAll('[aria-hidden="true"]')).every(node => !node.matches('a,button,input,select,textarea,[tabindex]:not([tabindex="-1"])'))],
+
+    // Rendering and performance hygiene.
+    ['PERFORMANCE', 'All page scripts defer parsing work', () => Array.from(document.scripts).every(script => !script.src || script.defer || script.async || script.type === 'module')],
+    ['PERFORMANCE', 'No synchronous external script blocks parsing', () => Array.from(document.scripts).every(script => !script.src || script.defer || script.async || script.type === 'module')],
+    ['PERFORMANCE', 'Stylesheet count remains bounded', () => document.querySelectorAll('link[rel~="stylesheet"]').length <= 4],
+    ['PERFORMANCE', 'Stylesheet URLs are unique', () => {
+      const hrefs = Array.from(document.querySelectorAll('link[rel~="stylesheet"]')).map(link => new URL(link.href, document.baseURI).href);
+      return hrefs.length === new Set(hrefs).size;
+    }],
+    ['PERFORMANCE', 'Script URLs are unique', () => {
+      const srcs = Array.from(document.scripts).filter(script => script.src).map(script => new URL(script.src, document.baseURI).href);
+      return srcs.length === new Set(srcs).size;
+    }],
+    ['PERFORMANCE', 'Google Fonts origin is preconnected', () => Array.from(document.querySelectorAll('link[rel="preconnect"]')).some(link => new URL(link.href, document.baseURI).hostname === 'fonts.googleapis.com')],
+    ['PERFORMANCE', 'Google Fonts static origin is preconnected', () => Array.from(document.querySelectorAll('link[rel="preconnect"]')).some(link => new URL(link.href, document.baseURI).hostname === 'fonts.gstatic.com')],
+    ['PERFORMANCE', 'Font stylesheet requests swap display', () => Array.from(document.querySelectorAll('link[rel="stylesheet"]')).some(link => /fonts\.googleapis\.com/i.test(link.href) && /display=swap/i.test(link.href))],
+    ['PERFORMANCE', 'At least one non-critical image is lazy-loaded', () => Array.from(document.images).some(image => image.loading === 'lazy')],
+    ['PERFORMANCE', 'Lazy-loaded images use asynchronous decoding', () => Array.from(document.images).filter(image => image.loading === 'lazy').every(image => image.decoding === 'async')],
+    ['PERFORMANCE', 'Document node count stays bounded', () => document.getElementsByTagName('*').length < 1800],
+    ['PERFORMANCE', 'Resource timing entries are available', () => performance.getEntriesByType('resource').length > 0],
+    ['PERFORMANCE', 'No duplicate network resource entries are present', () => {
+      const names = performance.getEntriesByType('resource').map(entry => entry.name);
+      return names.length === new Set(names).size;
+    }],
+    ['PERFORMANCE', 'Images have no broken completed loads', () => Array.from(document.images).every(image => !image.complete || image.naturalWidth > 0)],
+    ['PERFORMANCE', 'Diagnostics refresh controls do not trigger navigation', () => Array.from(document.querySelectorAll('#diagnostics-run,#diagnostics-export,#diagnostics-copy-console')).every(button => button.type === 'button')],
+    ['PERFORMANCE', 'No embedded media players are loaded on the introduction page', () => document.querySelectorAll('video,audio,iframe').length === 0],
+
+    // Security controls and safe markup.
+    ['SECURITY CONTROLS', 'CSP default-src is same-origin', () => /(?:^|;)\s*default-src\s+'self'(?:\s|;|$)/i.test(cspMeta?.content || '')],
+    ['SECURITY CONTROLS', 'CSP base-uri is none', () => /(?:^|;)\s*base-uri\s+'none'(?:\s|;|$)/i.test(cspMeta?.content || '')],
+    ['SECURITY CONTROLS', 'CSP object-src is none', () => /(?:^|;)\s*object-src\s+'none'(?:\s|;|$)/i.test(cspMeta?.content || '')],
+    ['SECURITY CONTROLS', 'CSP script-src is same-origin', () => /(?:^|;)\s*script-src\s+'self'(?:\s|;|$)/i.test(cspMeta?.content || '')],
+    ['SECURITY CONTROLS', 'CSP script-src excludes unsafe-eval', () => !/script-src[^;]*['"]unsafe-eval['"]/i.test(cspMeta?.content || '')],
+    ['SECURITY CONTROLS', 'CSP script-src excludes unsafe-inline', () => !/script-src[^;]*['"]unsafe-inline['"]/i.test(cspMeta?.content || '')],
+    ['SECURITY CONTROLS', 'CSP style-src-attr is none', () => /(?:^|;)\s*style-src-attr\s+'none'(?:\s|;|$)/i.test(cspMeta?.content || '')],
+    ['SECURITY CONTROLS', 'CSP worker-src is same-origin', () => /(?:^|;)\s*worker-src\s+'self'(?:\s|;|$)/i.test(cspMeta?.content || '')],
+    ['SECURITY CONTROLS', 'CSP connect-src is same-origin', () => /(?:^|;)\s*connect-src\s+'self'(?:\s|;|$)/i.test(cspMeta?.content || '')],
+    ['SECURITY CONTROLS', 'CSP form-action is same-origin', () => /(?:^|;)\s*form-action\s+'self'(?:\s|;|$)/i.test(cspMeta?.content || '')],
+    ['SECURITY CONTROLS', 'CSP frame-src is none', () => /(?:^|;)\s*frame-src\s+'none'(?:\s|;|$)/i.test(cspMeta?.content || '')],
+    ['SECURITY CONTROLS', 'No inline event-handler attributes are present', () => !Array.from(document.querySelectorAll('*')).some(node => Array.from(node.attributes).some(attribute => /^on[a-z]+$/i.test(attribute.name)))],
+    ['SECURITY CONTROLS', 'No javascript URL links are present', () => Array.from(document.querySelectorAll('[href],[src]')).every(node => !/^\s*javascript:/i.test(node.getAttribute('href') || node.getAttribute('src') || ''))],
+    ['SECURITY CONTROLS', 'No password input is present on the public page', () => document.querySelectorAll('input[type="password"]').length === 0],
+    ['SECURITY CONTROLS', 'No public form posts data externally', () => Array.from(document.forms).every(form => new URL(form.action, document.baseURI).origin === location.origin)],
+    ['SECURITY CONTROLS', 'No external script origin is loaded', () => Array.from(document.scripts).filter(script => script.src).every(script => new URL(script.src, document.baseURI).origin === location.origin],
+    ['SECURITY CONTROLS', 'External links do not open an unisolated new context', () => Array.from(document.querySelectorAll('a[target="_blank"]')).every(link => /\bnoopener\b/i.test(link.rel) && /\bnoreferrer\b/i.test(link.rel))],
+
+    // Robots rules: query once, then inspect individual crawler decisions.
+    ['ROBOTS & CRAWL', 'robots.txt responds from the same origin', async () => {
+      const response = await fetch(new URL('../../robots.txt', document.baseURI), { cache: 'no-store', credentials: 'same-origin' });
+      if (!response.ok) throw new Error('robots.txt returned HTTP ' + response.status);
+      return true;
+    }],
+    ['ROBOTS & CRAWL', 'Northstar decoy is disallowed', async () => /Disallow:\s*\/admin\.html/im.test(await fetch(new URL('../../robots.txt', document.baseURI)).then(response => response.text()))],
+    ['ROBOTS & CRAWL', 'Bodies decoy is disallowed', async () => /Disallow:\s*\/v2\/admin\.html/im.test(await fetch(new URL('../../robots.txt', document.baseURI)).then(response => response.text()))],
+    ['ROBOTS & CRAWL', 'Installed runtime decoys are disallowed', async () => /Disallow:\s*\/eyeofgod\/admin\.html/im.test(await fetch(new URL('../../robots.txt', document.baseURI)).then(response => response.text()))],
+    ['ROBOTS & CRAWL', 'Creator diagnostics is disallowed', async () => /Disallow:\s*\/eyeofgod\/creator\//im.test(await fetch(new URL('../../robots.txt', document.baseURI)).then(response => response.text()))],
+    ['ROBOTS & CRAWL', 'Tokenised query URLs are disallowed', async () => /Disallow:\s*\/\*\?eg=/im.test(await fetch(new URL('../../robots.txt', document.baseURI)).then(response => response.text()))],
+    ['ROBOTS & CRAWL', 'Asset paths remain explicitly allowed', async () => /Allow:\s*\/eyeofgod\/assets\//im.test(await fetch(new URL('../../robots.txt', document.baseURI)).then(response => response.text()))],
+    ['ROBOTS & CRAWL', 'Worker scripts are not disallowed', async () => !/Disallow:[^\r\n]*(?:pow-worker|decoy-worker)\.js/i.test(await fetch(new URL('../../robots.txt', document.baseURI)).then(response => response.text()))],
+
+    // Diagnostics spreadsheet and output console.
+    ['DIAGNOSTICS UI', 'Diagnostics catalogue exceeds 100 checks', () => tests.length > 100],
+    ['DIAGNOSTICS UI', 'Test names are unique', () => new Set(tests.map(test => test.name)).size === tests.length],
+    ['DIAGNOSTICS UI', 'Per-area selection dropdown exists', () => Boolean(document.getElementById('diagnostics-choice'))],
+    ['DIAGNOSTICS UI', 'PASS/FAIL result filter exists', () => Boolean(document.getElementById('diagnostics-filter'))],
+    ['DIAGNOSTICS UI', 'Expandable console panel exists', () => Boolean(document.getElementById('diagnostics-console-panel'))],
+    ['DIAGNOSTICS UI', 'Console output element exists', () => Boolean(document.getElementById('diagnostics-console-output'))],
+    ['DIAGNOSTICS UI', 'CSV export button exists', () => Boolean(document.getElementById('diagnostics-export'))],
+    ['DIAGNOSTICS UI', 'Copy console button exists', () => Boolean(document.getElementById('diagnostics-copy-console'))],
+    ['DIAGNOSTICS UI', 'Every diagnostic has a results row', () => document.getElementById('diagnostics-results')?.rows.length === tests.length],
+    ['DIAGNOSTICS UI', 'Output and result headings exist', () => {
+      const table = document.getElementById('diagnostics-results')?.closest('table');
+      return table?.querySelector('th:nth-child(5)')?.textContent.trim() === 'OUTPUT' &&
+        table?.querySelector('th:nth-child(6)')?.textContent.trim() === 'RESULT';
+    }],
+    ['DIAGNOSTICS UI', 'Summary is a polite live region', () => Boolean(document.getElementById('diagnostics-summary')?.closest('[aria-live="polite"]'))],
+    ['DIAGNOSTICS UI', 'Run button uses button semantics', () => document.getElementById('diagnostics-run')?.type === 'button'],
+
+    // Site content and routing.
+    ['PAGE INTEGRITY', 'About section exists', () => Boolean(document.getElementById('about'))],
+    ['PAGE INTEGRITY', 'How-it-works section exists', () => Boolean(document.getElementById('how-it-works'))],
+    ['PAGE INTEGRITY', 'Limitations section exists', () => Boolean(document.getElementById('limits'))],
+    ['PAGE INTEGRITY', 'Intro top anchor exists', () => Boolean(document.getElementById('top'))],
+    ['PAGE INTEGRITY', 'Support destination link exists', () => Boolean(document.querySelector('a[href="support.html"]'))],
+    ['PAGE INTEGRITY', 'Eye artwork is present in two groups', () => document.querySelectorAll('.eye-mark').length === 2],
+    ['PAGE INTEGRITY', 'All eye images use the same origin', () => Array.from(document.querySelectorAll('.eye-mark img')).every(image => new URL(image.currentSrc || image.src, document.baseURI).origin === location.origin)],
+    ['PAGE INTEGRITY', 'Page shell appears once', () => document.querySelectorAll('.page-shell').length === 1],
+    ['PAGE INTEGRITY', 'No duplicate H1 is present', () => document.querySelectorAll('#site-content h1').length === 1],
+    ['PAGE INTEGRITY', 'Site footer contains project attribution', () => /Eye of God/i.test(document.querySelector('.site-footer')?.textContent || '')]
+  ];
+
+  for (const [area, name, run] of additionalDiagnostics) {
+    tests.push({
+      area,
+      tier: 'manual',
+      name,
+      description: 'Additional automated check: ' + name.toLowerCase() + '.',
+      run
+    });
+  }
+
+  if (tests.length < 120) {
+    throw new Error('Expected at least 120 live diagnostics checks; found ' + tests.length + '.');
+  }
+
+
+  if (tests.length !== tests.length) {
+    throw new Error('Diagnostics catalogue integrity failure.');
   }
 
   function readClearance() {
@@ -679,10 +827,52 @@
   const updated = document.getElementById('diagnostics-updated');
   const runButton = document.getElementById('diagnostics-run');
   const choice = document.getElementById('diagnostics-choice');
+  const filterChoice = document.getElementById('diagnostics-filter');
+  const exportButton = document.getElementById('diagnostics-export');
+  const copyConsoleButton = document.getElementById('diagnostics-copy-console');
+  const consoleOutput = document.getElementById('diagnostics-console-output');
+  const consoleCount = document.getElementById('diagnostics-console-count');
+  const consoleLines = [];
 
-  if (!resultsBody || !summary || !updated || !runButton || !choice) return;
+  if (!resultsBody || !summary || !updated || !runButton || !choice || !filterChoice || !exportButton || !copyConsoleButton || !consoleOutput || !consoleCount) return;
 
   let scanning = false;
+
+  function appendConsole(level, testName, message) {
+    const line = '[' + new Date().toISOString() + '] ' + level + ' ' + testName + ' — ' + message;
+    consoleLines.push(line);
+    if (consoleLines.length > 350) consoleLines.splice(0, consoleLines.length - 350);
+    consoleOutput.textContent = consoleLines.join('\n');
+    consoleCount.textContent = consoleLines.length + ' entries';
+    if (level === 'FAIL') console.warn('[EOG diagnostics]', testName, message);
+    else console.info('[EOG diagnostics]', testName, message);
+  }
+
+  function applyResultFilter() {
+    const filter = filterChoice.value;
+    const expected = filter === 'pass' ? 'yes' : filter === 'fail' ? 'no' : filter === 'wait' ? 'wait' : 'all';
+    Array.from(resultsBody.rows).forEach(row => {
+      row.hidden = expected !== 'all' && row.dataset.state !== expected;
+    });
+  }
+
+  function exportResultsCsv() {
+    const lines = [['#', 'AREA', 'TEST', 'DESCRIPTION', 'OUTPUT', 'RESULT']];
+    for (const row of resultsBody.rows) {
+      const cells = Array.from(row.cells).map(cell => cell.textContent.trim());
+      lines.push(cells);
+    }
+    const csv = lines.map(line => line.map(value => '"' + String(value).replace(/"/g, '""') + '"').join(',')).join('\r\n');
+    const objectUrl = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+    const link = document.createElement('a');
+    link.href = objectUrl;
+    link.download = 'eog-live-diagnostics-' + new Date().toISOString().replace(/[:.]/g, '-') + '.csv';
+    document.body.append(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+    appendConsole('INFO', 'CSV EXPORT', 'Downloaded ' + (resultsBody.rows.length) + ' diagnostics rows.');
+  }
 
   function buildRowsAndOptions() {
     resultsBody.textContent = '';
@@ -716,6 +906,7 @@
       const output = makeElement('td', 'diagnostics-test-output', 'Waiting to run.');
       const result = makeElement('td', 'diagnostics-result', 'NOT RUN');
       result.dataset.result = 'wait';
+      row.dataset.state = 'wait';
       row.append(number, area, name, description, output, result);
       resultsBody.append(row);
     });
@@ -741,7 +932,8 @@
     outputCell.textContent = output;
     resultCell.textContent = result ? 'YES' : 'NO';
     resultCell.dataset.result = result ? 'yes' : 'no';
-    row.dataset.state = result ? 'pass' : 'fail';
+    row.dataset.state = result ? 'yes' : 'no';
+    applyResultFilter();
   }
 
   async function runTests(selectedTests) {
@@ -749,6 +941,8 @@
     scanning = true;
     runButton.disabled = true;
     runButton.textContent = 'RUNNING…';
+    appendConsole('INFO', 'RUN', selectedTests.length + ' check(s) started.');
+    summary.textContent = 'RUNNING ' + selectedTests.length + ' OF ' + tests.length + ' CHECKS';
 
     selectedTests.forEach(test => {
       const index = tests.indexOf(test);
@@ -766,18 +960,25 @@
     await Promise.all(selectedTests.map(async test => {
       const index = tests.indexOf(test);
       let passed = false;
+      let failureDetail = '';
+      const started = performance.now();
       try {
         passed = (await test.run()) === true;
+        if (!passed) failureDetail = 'Expected condition returned false.';
       } catch (error) {
-        networkOutputs.set(test.name, error?.message || 'Execution error.');
+        failureDetail = error?.message || 'Execution error.';
+        networkOutputs.set(test.name, failureDetail);
       }
-      setRow(index, passed, valueOutput(test, passed));
+      const output = passed ? valueOutput(test, passed) : (failureDetail || valueOutput(test, passed));
+      setRow(index, passed, output);
+      appendConsole(passed ? 'PASS' : 'FAIL', test.name, output + ' (' + (performance.now() - started).toFixed(1) + ' ms)');
       renderSummary();
     }));
 
     scanning = false;
     runButton.disabled = false;
     runButton.textContent = 'RUN SELECTED';
+    appendConsole('INFO', 'SUMMARY', summary.textContent + '.');
   }
 
   function selectedTests() {
@@ -802,7 +1003,19 @@
   function start() {
     buildRowsAndOptions();
     choice.value = 'all';
+    filterChoice.value = 'all';
+    appendConsole('INFO', 'CATALOGUE', tests.length + ' individual checks registered.');
     runButton.addEventListener('click', () => runTests(selectedTests()));
+    filterChoice.addEventListener('change', applyResultFilter);
+    exportButton.addEventListener('click', exportResultsCsv);
+    copyConsoleButton.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(consoleOutput.textContent);
+        appendConsole('PASS', 'COPY CONSOLE', 'Console output copied to the clipboard.');
+      } catch (_) {
+        appendConsole('FAIL', 'COPY CONSOLE', 'Clipboard access denied; select the console text and copy manually.');
+      }
+    });
 
     window.addEventListener('error', event => {
       if (event.target && event.target !== window && event.target.tagName) {

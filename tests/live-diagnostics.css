@@ -316,3 +316,43 @@
   .diagnostics-select { width: 100%; max-width: none; }
   .diagnostics-run { width: 100%; }
 }
+
+.diagnostics-actions .diagnostics-select-label { align-self: center; }
+.diagnostics-console {
+  margin-top: 18px;
+  border-top: 1px solid #dedede;
+  border-bottom: 1px solid #dedede;
+}
+.diagnostics-console summary {
+  padding: 12px 0;
+  color: #444;
+  cursor: pointer;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: .1em;
+}
+.diagnostics-console summary span {
+  margin-left: 9px;
+  color: #888;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+#diagnostics-console-output {
+  max-height: 340px;
+  overflow: auto;
+  margin: 0 0 14px;
+  padding: 12px;
+  border: 1px solid #333;
+  border-radius: 4px;
+  background: #171717;
+  color: #e9e9e9;
+  font: 11px/1.55 ui-monospace, SFMono-Regular, Consolas, monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.diagnostics-table tbody tr[hidden] { display: none; }
+.diagnostics-run { flex: 0 0 auto; }
+@media (max-width: 760px) {
+  .diagnostics-console summary { font-size: 9px; }
+  #diagnostics-console-output { max-height: 260px; }
+}

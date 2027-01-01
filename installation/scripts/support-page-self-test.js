@@ -3,6 +3,7 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const vm = require('node:vm');
 
 const root = path.resolve(__dirname, '../..');
 const read = relative => fs.readFileSync(path.join(root, relative), 'utf8');
@@ -15,13 +16,18 @@ const verifier = read('installation/scripts/verify-installation.js');
 const address = 'UQDAwwDICDVjc4IaV8bgvKztgNPy2SbEbxjsM2KmIl4zN9FQ';
 
 assert.ok(site.includes('assets/images/support-banner-gram.png'), 'The main site must show the GRAM support banner.');
+assert.ok(site.includes('aria-label="Support Eye of God with GRAM"'));
+assert.ok(site.includes('class="support-banner-caption">SUPPORT EOG · GRAM</span>'), 'The banner must explain its destination without relying on tiny artwork text.');
+assert.ok(siteCss.includes('flex: 0 1 140px;'), 'The desktop support banner must be slightly more compact.');
+assert.ok(siteCss.includes('.support-banner-caption'));
+assert.ok(siteCss.includes('width: clamp(96px, 26vw, 108px);'), 'The mobile banner must remain large enough to read.');
 assert.ok(site.indexOf('class="support-banner-link"') < site.indexOf('<nav class="site-nav"'), 'The main-site banner must sit beside the brand, before navigation.');
 assert.ok(!site.includes('support-banner-section'), 'The main-site banner must not be a full-width footer section.');
-assert.ok(site.includes('assets/css/site.css?v=12'));
+assert.ok(site.includes('assets/css/site.css?v=13'));
 assert.ok(!site.includes('assets/css/support.css'), 'The main page should not need donation-control styling.');
 
 assert.ok(page.includes('<title>Eye of God — Support</title>'));
-assert.ok(page.includes('assets/css/site.css?v=12'), 'The support page must retain the shared typography and base styles.');
+assert.ok(page.includes('assets/css/site.css?v=13'), 'The support page must retain the shared typography and base styles.');
 assert.ok(page.includes('assets/css/support.css?v=4'), 'The support page must use the updated support-specific stylesheet.');
 assert.ok(site.includes('fonts.googleapis.com/css2?family=Source+Sans+3') && page.includes('fonts.googleapis.com/css2?family=Source+Sans+3'));
 assert.ok(page.includes('<html lang="en" class="eyeofgod-verified">'), 'Standalone support page must show the styled body.');
@@ -43,10 +49,80 @@ assert.ok(page.includes('Send GRAM via TON'));
 assert.equal(page.split(address).length - 1, 1, 'The receiving address must appear exactly once.');
 assert.ok(page.includes('Do not send native Toncoin (TON) or other assets'));
 assert.ok(page.includes('id="copy-gram-address"'));
-assert.ok(page.includes('assets/js/site/support.js'));
+assert.ok(page.includes('assets/js/site/support.js?v=2'));
 assert.ok(page.includes("script-src 'self'"));
 assert.ok(!page.includes(' onclick=') && !page.includes(' onload=') && !page.includes(' onerror='));
 assert.ok(script.includes('navigator.clipboard.writeText'));
 assert.ok(verifier.includes('support.html') && verifier.includes('support-banner-gram.png'));
 
-process.stdout.write('Standalone support header, EOG return link, distinct navigation/footer, GRAM address, and copy-control checks passed.\\n');
+function exerciseSupportReturnLink(initialClearance) {
+  let storedClearance = initialClearance;
+  const handlers = {};
+  const returnLink = {
+    href: 'site.html#top',
+    addEventListener(type, callback) { handlers[type] = callback; }
+  };
+  const copyButton = {
+    disabled: true,
+    textContent: '',
+    addEventListener() {}
+  };
+  const statusNode = { textContent: '' };
+  const addressNode = { textContent: address };
+  const documentStub = {
+    querySelector(selector) {
+      return selector === '.support-return-link' ? returnLink : null;
+    },
+    getElementById(id) {
+      return ({
+        'gram-wallet-address': addressNode,
+        'copy-gram-address': copyButton,
+        'copy-status': statusNode
+      })[id] || null;
+    }
+  };
+  const windowStub = {
+    location: { href: 'https://eog.example/project/support.html' },
+    sessionStorage: {
+      getItem(key) {
+        return key === 'eyeofgod.clearance.v9' && storedClearance
+          ? JSON.stringify(storedClearance)
+          : null;
+      }
+    }
+  };
+
+  vm.runInNewContext(script, {
+    document: documentStub,
+    window: windowStub,
+    navigator: {},
+    URL
+  });
+
+  return {
+    link: returnLink,
+    click: handlers.click,
+    setClearance(value) { storedClearance = value; }
+  };
+}
+
+const validClearance = {
+  version: 9,
+  deviceProfileVersion: 1,
+  token: 'ABCDEFGH',
+  proof: 'a'.repeat(64)
+};
+const returnTest = exerciseSupportReturnLink(validClearance);
+let returnUrl = new URL(returnTest.link.href);
+assert.equal(returnUrl.pathname, '/project/site.html');
+assert.equal(returnUrl.searchParams.get('eg'), 'ABCDEFGH', 'The return link must preserve the current verified tab token.');
+assert.equal(returnUrl.hash, '#top');
+returnTest.setClearance({ ...validClearance, token: 'JKLMNPQR' });
+returnTest.click();
+returnUrl = new URL(returnTest.link.href);
+assert.equal(returnUrl.searchParams.get('eg'), 'JKLMNPQR', 'The link must refresh its token immediately before navigation.');
+
+const unverifiedReturnTest = exerciseSupportReturnLink(null);
+assert.equal(new URL(unverifiedReturnTest.link.href).searchParams.has('eg'), false, 'An unverified tab must not receive a fabricated token.');
+
+process.stdout.write('Banner clarity/responsive sizing, token-preserving support return, standalone support page, GRAM address, and copy-control checks passed.\\n');

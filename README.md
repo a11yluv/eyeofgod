@@ -2,7 +2,7 @@
 
 Eye of God (EOG) is an experimental browser-verification gate for static websites. It combines browser-environment signals with a locally computed proof-of-work challenge. A successful challenge creates temporary, tab-scoped clearance before the destination introduction is displayed.
 
-The project is intentionally small and dependency-free at runtime: a minimal monochrome gate, a plain-language project introduction, two isolated honeypot stages, reusable installation utilities and browser diagnostics.
+The public static site remains dependency-free at visitor runtime: a minimal monochrome gate, a plain-language project introduction, two isolated honeypot stages, reusable installation utilities and browser diagnostics. A separate Cloudflare Worker provides the server-side archive API and token-fingerprint store.
 
 ## Standalone install package
 
@@ -32,6 +32,7 @@ To publish with GitHub Pages, open **Settings → Pages**, choose **Deploy from 
 | Administration decoy | `admin.html` | Read-only operations-console honeypot with a bounded background workload. |
 | The Bodies | `v2/admin.html` | Unstyled cat-image honeypot with a bounded background workload. |
 | Viewer Confidence | `assets/js/decoys/viewer-confidence.js` | In-memory browser-signal assessment for honeypot pages. |
+| EOG API | `cloudflare-worker/src/index.js` | Cloudflare Worker API for PGP-protected sensitive archives, compressed log archives and token-reuse fingerprints. |
 | Installation library | `installation/scripts/` | Reusable configuration, token, clearance, integration and validation utilities. |
 | Browser diagnostics | `tests/` | On-page checks for session, browser, document, navigation, security and resources. |
 | Guides | `guides/` | Architecture, installation, configuration, honeypot and security documentation. |
@@ -64,7 +65,7 @@ To publish with GitHub Pages, open **Settings → Pages**, choose **Deploy from 
 └── tests/
 ```
 
-The root HTML files preserve the public routes. Stylesheets, images, browser scripts and workers are grouped under `assets/`. GitHub issue forms, the pull-request template and automated checks live in `.github/`.
+The root HTML files preserve the public routes. Stylesheets, images, browser scripts and browser workers are grouped under `assets/`. The server-side Cloudflare Worker, D1 migration, OpenPGP/ZIP dependencies and build configuration live separately under `cloudflare-worker/`. GitHub issue forms, the pull-request template and automated checks live in `.github/`.
 
 ## Verification sequence
 
@@ -127,7 +128,7 @@ node installation/scripts/create-config.js --force
 
 ## Project checks
 
-GitHub Actions runs the project checks on pushes to `main`, pull requests and manual dispatches. The workflow checks JavaScript syntax, validates the installation configuration, runs the installation-library self-tests and checks that the expected runtime files are present.
+GitHub Actions runs the project checks on pushes to `main`, pull requests and manual dispatches. It also builds the Cloudflare Worker separately, tests OpenPGP encryption/decryption and ZIP round-trips, and publishes a checksummed build bundle to the `eog-worker-build` branch for deployment.
 
 For local maintenance, use Node.js 20 or later and run the three commands in the Installation library section. No `npm install` step is required.
 
@@ -137,13 +138,13 @@ Start at [the documentation index](guides/README.md). Contributions and local va
 
 ## Security and privacy boundaries
 
-The current deployment is a static GitHub Pages site. HTML, CSS, JavaScript, workers and images are public resources. Client-side JavaScript and browser storage can be modified, and the destination can be requested directly. The proof and token are not validated by a server.
+The public gate and destination remain static GitHub Pages resources. Their current browser-side proof and clearance are not independently validated by the server, and the destination can still be requested directly. The separate Cloudflare EOG API now provides authenticated archive ingestion and token-fingerprint deduplication, but it is not yet the server-side verifier for the browser gate.
 
 Viewer Confidence is a heuristic. The report is held in memory on honeypot pages only; it is not transmitted or persisted. The Viewer Confidence implementation does not inspect `navigator.webdriver`. Honeypot pages do not request credentials or issue clearance.
 
 The Bodies loads cat photographs from CATAAS. The image service receives those image requests and can observe their network origin.
 
-For enforced access control, a server-side verifier or trusted reverse proxy is required. The server must validate submitted proof, apply rate limits, keep secrets off the client and issue a signed, expiring session credential.
+For enforced access control, a server-side verifier or trusted reverse proxy is still required. The server must validate submitted proof, apply rate limits, keep secrets off the client and issue a signed, expiring session credential. GitHub Pages does not expose raw web-server access logs to the Worker; full visitor/crawler/bot request logging will require routing those requests through a Cloudflare edge Worker or another server-side proxy. See [the storage architecture guide](guides/storage-architecture.md) for archive classification, PGP ownership and retention rules.
 
 ## License
 

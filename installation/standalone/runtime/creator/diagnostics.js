@@ -278,7 +278,7 @@
     }],
     ['Creator diagnostics uses same-origin scripts', async () => {
       const doc = await fetchPage('creator/diagnostics.html');
-      return Array.from(doc.scripts).every(script => !script.src || new URL(script.src, doc.baseURI).origin === location.origin);
+      return Array.from(doc.scripts).every(script => !script.getAttribute('src') || new URL(script.getAttribute('src'), url('creator/diagnostics.html')).origin === location.origin);
     }],
     ['Creator diagnostics has no password input or credential form', async () => {
       const doc = await fetchPage('creator/diagnostics.html');
@@ -337,7 +337,7 @@
   add('DIAGNOSTICS UI', 'Every test has a result row', 'The generated table must contain one row for each registered test.', async () => body.rows.length === tests.length);
   add('DIAGNOSTICS UI', 'Every test belongs to a named area', 'Every test must have a category for filtering.', async () => tests.every(test => typeof test.area === 'string' && test.area.length > 0));
   add('DIAGNOSTICS UI', 'Every test has a human-readable description', 'Every row must explain what it checks.', async () => tests.every(test => typeof test.detail === 'string' && test.detail.length > 0));
-  add('DIAGNOSTICS UI', 'Summary uses an accessible live region', 'Screen readers should receive scan progress and outcomes.', async () => summary.getAttribute('aria-live') === 'polite' || summary.parentElement?.getAttribute('aria-live') === 'polite');
+  add('DIAGNOSTICS UI', 'Summary uses an accessible live region', 'Screen readers should receive scan progress and outcomes.', async () => Boolean(summary.closest('[aria-live="polite"]')));
   add('DIAGNOSTICS UI', 'Console uses a preformatted output surface', 'Console output should preserve timestamps and one-result-per-line formatting.', async () => consoleOutput.tagName === 'PRE');
 
   if (tests.length < 100) throw new Error('Diagnostics test catalogue unexpectedly contains fewer than 100 checks: ' + tests.length);

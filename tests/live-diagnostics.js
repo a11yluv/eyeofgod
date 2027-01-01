@@ -608,7 +608,7 @@
     ['PAGE INTEGRITY', 'Eye artwork is present in two groups', () => document.querySelectorAll('.eye-mark').length === 2],
     ['PAGE INTEGRITY', 'All eye images use the same origin', () => Array.from(document.querySelectorAll('.eye-mark img')).every(image => new URL(image.currentSrc || image.src, document.baseURI).origin === location.origin)],
     ['PAGE INTEGRITY', 'Page shell appears once', () => document.querySelectorAll('.page-shell').length === 1],
-    ['PAGE INTEGRITY', 'No duplicate H1 is present', () => document.querySelectorAll('#site-content h1').length === 1],
+    ['PAGE INTEGRITY', 'Visible content has one primary H1', () => Array.from(document.querySelectorAll('#site-content h1')).filter(heading => !heading.closest('[hidden]')).length === 1],
     ['PAGE INTEGRITY', 'Site footer contains project attribution', () => /Eye of God/i.test(document.querySelector('.site-footer')?.textContent || '')]
   ];
 

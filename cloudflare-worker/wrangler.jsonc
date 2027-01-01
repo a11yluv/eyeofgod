@@ -1,0 +1,41 @@
+{
+  "name": "eog-api",
+  "main": "src/index.js",
+  "compatibility_date": "2027-01-01",
+  "compatibility_flags": [],
+  "vars": {
+    "ALLOWED_ORIGIN": "https://a11yluv.github.io",
+    "HF_S3_ENDPOINT": "https://h8segfault.s3.hf.co",
+    "HF_S3_BUCKET": "EOGS",
+    "HF_S3_REGION": "us-east-1",
+    "EOG_PGP_FINGERPRINT": "53164FE8C906C485A590FEC9FC639A010DBB2BE6"
+  },
+  "d1_databases": [
+    {
+      "binding": "EOG_STATE",
+      "database_name": "eog-live-state",
+      "database_id": "774fd6c8-8198-4896-8867-238d34cae786",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "triggers": {
+    "crons": [
+      "*/15 * * * *"
+    ]
+  },
+  "observability": {
+    "enabled": true,
+    "head_sampling_rate": 1,
+    "logs": {
+      "enabled": true,
+      "head_sampling_rate": 1,
+      "persist": true,
+      "invocation_logs": true
+    },
+    "traces": {
+      "enabled": true,
+      "persist": true,
+      "head_sampling_rate": 0.1
+    }
+  }
+}

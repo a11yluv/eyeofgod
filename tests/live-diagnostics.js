@@ -1000,7 +1000,13 @@
         failureDetail = error?.message || 'Execution error.';
         networkOutputs.set(test.name, failureDetail);
       }
-      const output = passed ? valueOutput(test, passed) : (failureDetail || valueOutput(test, passed));
+      const renderedOutput = valueOutput(test, passed);
+      const isCspSourceLockCheck = test.name === 'CSP script-src is same-origin' ||
+        test.name === 'CSP connect-src is same-origin' ||
+        test.name === 'CSP frame-src is none';
+      const output = passed
+        ? renderedOutput
+        : (isCspSourceLockCheck ? renderedOutput + ' ' + failureDetail : (failureDetail || renderedOutput));
       setRow(index, passed, output);
       appendConsole(passed ? 'PASS' : 'FAIL', test.name, output + ' (' + (performance.now() - started).toFixed(1) + ' ms)');
       renderSummary();

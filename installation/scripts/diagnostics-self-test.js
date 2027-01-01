@@ -191,7 +191,8 @@ check('Black theme uses a pure black page canvas', () => assert.match(blackTheme
 check('Live diagnostics parses CSP directives by their directive name', () => assert.match(liveDiagnostics, /function cspTokens\(directiveName, policy = siteCsp\)/));
 check('Live diagnostics checks CSP source lists exactly', () => assert.ok(liveDiagnostics.includes("cspIsExactly('script-src', [\"'self'\"], strictCsp)")));
 check('Failed CSP diagnostics report declared directive tokens', () => assert.match(liveDiagnostics, /Enforcing policy connect-src:/));
-check('Live diagnostics JavaScript is cache-busted', () => assert.match(liveMarkup, /tests\/live-diagnostics\.js\?v=5/));
+check('Failed CSP source-lock checks retain directive detail in their result output', () => assert.match(liveDiagnostics, /isCspSourceLockCheck \? renderedOutput/));
+check('Live diagnostics JavaScript is cache-busted', () => assert.match(liveMarkup, /tests\/live-diagnostics\.js\?v=6/));
 
 const creatorDiagnostics = read('installation/standalone/runtime/creator/diagnostics.js');
 const creatorMarkup = read('installation/standalone/runtime/creator/diagnostics.html');

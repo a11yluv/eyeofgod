@@ -1,11 +1,12 @@
+# EOG keeps static assets crawlable while excluding decoy routes and clearance-token URL variants.
+# site.html intentionally carries its own noindex meta policy; robots.txt does not block it.
 User-agent: *
-Disallow: /site.html
+Allow: /assets/
+Allow: /eyeofgod/assets/
 Disallow: /admin.html
 Disallow: /v2/admin.html
-Disallow: /assets/js/gate/pow-worker.js
-Disallow: /assets/js/workers/decoy-worker.js
-Disallow: /eyeofgod/site.html
 Disallow: /eyeofgod/admin.html
 Disallow: /eyeofgod/v2/admin.html
-Disallow: /eyeofgod/assets/js/gate/pow-worker.js
-Disallow: /eyeofgod/assets/js/workers/decoy-worker.js
+Disallow: /eyeofgod/creator/
+Disallow: /*?eg=
+Disallow: /*&eg=

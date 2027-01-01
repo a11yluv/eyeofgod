@@ -10,6 +10,7 @@ const validateToken = require('./validate-token');
 const checkClearance = require('./clearance-guard');
 const issueClearance = require('./clearance-issue');
 const addDisallowRules = require('./robots-builder');
+const buildEogRobots = addDisallowRules.buildEogRobots;
 const buildPolicy = require('./csp-builder');
 const createSessionStore = require('./session-store');
 
@@ -24,6 +25,13 @@ function run() {
   assert.equal(checkClearance(clearance, clearance.token, 9).valid, true);
   assert.equal(checkClearance(clearance, 'AAAAAAAA', 9).valid, false);
   assert.match(addDisallowRules('User-agent: *\n', ['/admin.html']), /Disallow: \/admin.html/);
+  const robots = buildEogRobots('User-agent: *\nDisallow: /private/\n');
+  assert.match(robots, /Disallow: \/eyeofgod\/admin.html/);
+  assert.match(robots, /Allow: \/assets\//);
+  assert.match(robots, /Disallow: \/\*\?eg=/);
+  assert.doesNotMatch(robots, /Disallow: \/site.html/);
+  assert.equal(buildEogRobots(robots), robots, 'EOG robots rules must be idempotent');
+  assert.throws(() => buildEogRobots('', '/../outside'), /Base path/);
   assert.match(buildPolicy({ catImageService: true }), /cataas\.com/);
   const baselinePolicy = buildPolicy();
   assert.match(baselinePolicy, /script-src 'self' 'wasm-unsafe-eval'/);

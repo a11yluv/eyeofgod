@@ -281,7 +281,9 @@ check('Standalone diagnostics includes a concurrency cap', () => assert.match(cr
 check('Installer documents robots backup path', () => assert.match(installer, /robots\.txt\.eog-original/));
 check('Installer removes the robots created marker', () => assert.match(installer, /os\.remove\(robots_created_marker\)/));
 check('Uninstall Python block removes its marked robots rules', () => {
-  const uninstallBlock = installer.slice(installer.indexOf('python3 - "$SITE_ROOT" "$BACKUP_DIR" "$EOG_URL" "$BASE_PATH" uninstall'), installer.indexOf("PY", installer.indexOf('python3 - "$SITE_ROOT" "$BACKUP_DIR" "$EOG_URL" "$BASE_PATH" uninstall')));
+  const uninstallStart = installer.indexOf('if ((UNINSTALL)); then');
+  const uninstallEnd = installer.indexOf('  if [[ -f "$EOG_DIR/config.json" ]]', uninstallStart);
+  const uninstallBlock = installer.slice(uninstallStart, uninstallEnd);
   assert.match(uninstallBlock, /robots_pattern\.sub/);
   assert.match(uninstallBlock, /robots\.txt\.eog-created/);
 });

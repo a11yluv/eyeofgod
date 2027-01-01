@@ -5,18 +5,29 @@
   const statusNode = document.getElementById('test-status');
   const resultNode = document.getElementById('test-result');
 
-  function showFailure(message) {
-    statusNode.textContent = 'The storage test did not complete.';
-    resultNode.textContent = message;
+  const params = new URLSearchParams(window.location.hash.slice(1));
+  const token = params.get('key') || '';
+  window.history.replaceState(null, '', window.location.pathname + window.location.search);
+
+  if (!token) {
+    statusNode.textContent = 'Missing temporary test authorization.';
+    resultNode.textContent = 'Open the temporary test link supplied for this run.';
     document.documentElement.dataset.testResult = 'failed';
+    return;
   }
+
+  statusNode.textContent = 'Running the storage test…';
+  resultNode.textContent = 'The page is asking the EOG API to create, read and remove the fixed test object.';
 
   fetch(API_URL, {
     method: 'POST',
     mode: 'cors',
     credentials: 'omit',
     cache: 'no-store',
-    redirect: 'error'
+    redirect: 'error',
+    headers: {
+      'Authorization': 'Bearer ' + token
+    }
   }).then(async response => {
     let result;
     try {
@@ -43,6 +54,8 @@
     statusNode.textContent = 'Success: the file was created, read back, and deleted.';
     document.documentElement.dataset.testResult = 'passed';
   }).catch(error => {
-    showFailure(error instanceof Error ? error.message : 'The API request failed.');
+    statusNode.textContent = 'The storage test could not complete.';
+    resultNode.textContent = error instanceof Error ? error.message : 'The API request failed.';
+    document.documentElement.dataset.testResult = 'failed';
   });
 })();

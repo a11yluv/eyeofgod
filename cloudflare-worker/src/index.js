@@ -9,7 +9,7 @@ const MAX_ARCHIVE_BATCH_BYTES = 256 * 1024;
 const TOKEN_FINGERPRINT_RETENTION_DAYS = 90;
 const CATEGORIES = new Set(["visitors", "crawler", "bots", "errors", "audit"]);
 const FORBIDDEN_LOG_FIELD = /^(?:.*token.*|eg|clearance|proof|authorization|cookie|setcookie|password|secret|private.?key|access.?key|secretaccesskey|api.?key|client.?secret|csrf)$/i;
-const SENSITIVE_FIELD = /^(?:email(?:address)?|ip(?:address)?|clientip|remoteip|sourceip|remoteaddress|sourceaddress|forwardedfor|user(?:id|name)?|fullname|firstname|lastname|displayname|phone(?:number)?|address|useragent|deviceid|session(?:id)?|fingerprint|location|geolocation|headers|requestheaders|url|requesturl|originalurl|referer|referrer|querystring)$/i;
+const SENSITIVE_FIELD = /^(?:email(?:address)?|ip|ipaddr|ipaddress|clientip(?:address)?|remoteip(?:address)?|sourceip(?:address)?|remoteaddress|sourceaddress|forwardedfor|xforwardedfor|user(?:id|name)?|fullname|firstname|lastname|displayname|phone(?:number)?|address|useragent|deviceid|devicehash|session(?:id)?|visitor(?:id|hash)?|browser(?:id|hash)?|.*fingerprint.*|location|geolocation|headers|requestheaders|url|requesturl|originalurl|referer|referrer|querystring)$/i;
 const RAW_SECRET_TEXT_PATTERNS = [
   /(?:[?&]|%3[fF]|%26)(?:eg|clearance(?:_?token)?)(?:=|%3[dD])[A-HJ-NP-Z2-9]{8}(?:[&#]|%26|%23|$)/i,
   /\bBearer\s+[A-Za-z0-9._~+/-]{12,}={0,2}/i,
@@ -84,14 +84,23 @@ export async function hmacSha256(keyBytes, value) {
   ));
 }
 
-async function constantTimeSecretMatch(provided, expected) {
+export async function constantTimeSecretMatch(provided, expected) {
   if (!provided || !expected) return false;
   const encoder = new TextEncoder();
   const [left, right] = await Promise.all([
     crypto.subtle.digest("SHA-256", encoder.encode(provided)),
     crypto.subtle.digest("SHA-256", encoder.encode(expected)),
   ]);
-  return crypto.subtle.timingSafeEqual(left, right);
+  const leftBytes = new Uint8Array(left);
+  const rightBytes = new Uint8Array(right);
+  if (typeof crypto.subtle.timingSafeEqual === "function") {
+    return crypto.subtle.timingSafeEqual(leftBytes, rightBytes);
+  }
+  let mismatch = leftBytes.length ^ rightBytes.length;
+  for (let index = 0; index < leftBytes.length; index++) {
+    mismatch |= leftBytes[index] ^ rightBytes[index];
+  }
+  return mismatch === 0;
 }
 
 async function isAuthorized(request, env) {
@@ -356,6 +365,85 @@ async function signedListObjectsV2(env) {
       "x-amz-date": amzDate,
     },
   });
+}
+
+async function verifyStorageConnection(env) {
+  const payload = strToU8("Eye of God storage connectivity verification\n");
+  const expectedSha256 = await sha256Hex(payload);
+  const objectKey = "_eog-healthchecks/" + crypto.randomUUID() + ".txt";
+  let uploaded = false;
+  let result = null;
+  let failure = null;
+
+  try {
+    const put = await signS3(env, "PUT", objectKey, payload, {
+      "Content-Type": "text/plain; charset=utf-8",
+      "x-amz-meta-sha256": expectedSha256,
+    });
+    if (!put.ok) {
+      await put.body?.cancel();
+      throw new Error("storage_probe_upload_failed");
+    }
+    uploaded = true;
+    await put.body?.cancel().catch(() => {});
+
+    const head = await signS3(env, "HEAD", objectKey);
+    if (!head.ok) {
+      await head.body?.cancel();
+      throw new Error("storage_probe_head_failed");
+    }
+    const storedLength = Number(head.headers.get("content-length"));
+    const storedSha256 = head.headers.get("x-amz-meta-sha256");
+    await head.body?.cancel().catch(() => {});
+    if (!Number.isFinite(storedLength) || storedLength !== payload.byteLength) {
+      throw new Error("storage_probe_size_mismatch");
+    }
+    if (storedSha256 && storedSha256 !== expectedSha256) {
+      throw new Error("storage_probe_checksum_mismatch");
+    }
+
+    const get = await signS3(env, "GET", objectKey);
+    if (!get.ok) {
+      await get.body?.cancel();
+      throw new Error("storage_probe_read_failed");
+    }
+    const downloaded = new Uint8Array(await get.arrayBuffer());
+    if (
+      downloaded.byteLength !== payload.byteLength ||
+      await sha256Hex(downloaded) !== expectedSha256
+    ) {
+      throw new Error("storage_probe_readback_mismatch");
+    }
+
+    result = {
+      operation: "PUT_HEAD_GET_DELETE",
+      uploadVerified: true,
+      headVerified: true,
+      readBackVerified: true,
+      cleanupVerified: true,
+      bytes: payload.byteLength,
+      sha256: expectedSha256,
+    };
+  } catch (error) {
+    failure = error;
+  }
+
+  if (uploaded) {
+    try {
+      const deleted = await signS3(env, "DELETE", objectKey);
+      if (!deleted.ok) {
+        await deleted.body?.cancel();
+        throw new Error("storage_probe_cleanup_failed");
+      }
+      await deleted.body?.cancel().catch(() => {});
+    } catch (_) {
+      throw new Error("storage_probe_cleanup_failed");
+    }
+  }
+
+  if (failure) throw failure;
+  if (!result) throw new Error("storage_probe_failed");
+  return result;
 }
 
 async function uploadArchive(env, category, encrypted, rows) {
@@ -633,6 +721,7 @@ async function handleRequest(request, env) {
         pgpSensitiveArchives: true,
         tokenFingerprintDeduplication: typeof env.EOG_TOKEN_HMAC_KEY === "string" &&
           env.EOG_TOKEN_HMAC_KEY.length >= 32,
+        storageRoundTripVerification: true,
         configurationArchiving: false,
         rawTokenArchiving: false,
       },
@@ -694,6 +783,17 @@ async function handleRequest(request, env) {
   if (request.method === "POST" && url.pathname.startsWith("/api/v1/")) {
     if (!await isAuthorized(request, env)) {
       return json({ ok: false, error: "unauthorized" }, 401, cors || {});
+    }
+
+    if (url.pathname === "/api/v1/storage/verify") {
+      try {
+        const verification = await verifyStorageConnection(env);
+        return json({ ok: true, storage: "verified", verification }, 200, cors || {});
+      } catch (error) {
+        const code = error instanceof Error ? error.message : "storage_probe_failed";
+        console.error(JSON.stringify({ event: "storage_roundtrip_failed", code }));
+        return json({ ok: false, error: code }, 502, cors || {});
+      }
     }
 
     if (url.pathname === "/api/v1/archive/ingest") {

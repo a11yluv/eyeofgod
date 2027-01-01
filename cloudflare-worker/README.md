@@ -30,12 +30,15 @@ Token fingerprints are a duplicate-detection record, not authentication by thems
 
 - `GET /health`
 - `GET /api/v1/status`
-- `GET /api/v1/storage/status`
+- `GET /api/v1/storage/status` — read-only Hugging Face S3 listing check
+- `POST /api/v1/storage/verify` — authenticated temporary PUT/HEAD/GET/DELETE round-trip with read-back checksum and cleanup
 - `GET /api/v1/crypto/status`
 - `POST /api/v1/archive/ingest` — requires `Authorization: Bearer <EOG_INGEST_TOKEN>`
 - `POST /api/v1/archive/flush` — authenticated manual flush
 - `GET /api/v1/archive/status` — authenticated queue counts and last flush outcome
 - `POST /api/v1/tokens/check` — authenticated token fingerprint check
+
+The storage round-trip route requires the same bearer token as archive ingestion. It creates a random, non-sensitive probe object under `_eog-healthchecks/`, verifies the object size and downloaded SHA-256, and deletes it immediately. The route fails when cleanup cannot be confirmed.
 
 The ingest API is intended for trusted server-side EOG components. Do not put `EOG_INGEST_TOKEN` into GitHub Pages JavaScript or any browser bundle. CORS is not authentication.
 
@@ -67,7 +70,7 @@ GitHub Pages does not expose its raw HTTP access logs to this Worker. The archiv
 
 ## Server-side client
 
-The dependency-free Fetch client is available at `client/index.js`, with TypeScript declarations at `client/index.d.ts`. It provides health/status reads plus authenticated `ingest`, `checkToken`, `archiveStatus` and `flushArchives` operations. It never retries mutating POST requests automatically. See [the API integration guide](../guides/api-reference.md) and the [OpenAPI contract](openapi.yaml).
+The dependency-free Fetch client is available at `client/index.js`, with TypeScript declarations at `client/index.d.ts`. It provides health/status reads plus authenticated `verifyStorage`, `ingest`, `checkToken`, `archiveStatus` and `flushArchives` operations. It never retries mutating POST requests automatically. See [the API integration guide](../guides/api-reference.md) and the [OpenAPI contract](openapi.yaml).
 
 ## Operational history
 

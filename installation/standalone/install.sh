@@ -75,6 +75,10 @@ if [[ "$BASE_PATH" =~ (^|/)\.\.?(/|$) ]]; then
   echo "ERROR: --base-path must not contain . or .. path segments." >&2
   exit 2
 fi
+if [[ "$BASE_PATH" == *"//"* ]]; then
+  echo "ERROR: --base-path must not contain empty path segments." >&2
+  exit 2
+fi
 if [[ "$BASE_PATH" != "/" ]]; then BASE_PATH="${BASE_PATH%/}"; fi
 if [[ "$REF" =~ [^A-Za-z0-9._/-] ]]; then
   echo "ERROR: --ref contains unsupported characters." >&2
@@ -85,7 +89,23 @@ if [[ "$REF" =~ (^|/)\.\.?(/|$) ]]; then
   exit 2
 fi
 
-EOG_DIR="$SITE_ROOT/eyeofgod"
+BASE_RELATIVE="${BASE_PATH#/}"
+EOG_PARENT="$SITE_ROOT"
+if [[ -n "$BASE_RELATIVE" ]]; then
+  IFS='/' read -r -a BASE_SEGMENTS <<< "$BASE_RELATIVE"
+  for segment in "${BASE_SEGMENTS[@]}"; do
+    EOG_PARENT="$EOG_PARENT/$segment"
+    if [[ -L "$EOG_PARENT" ]]; then
+      echo "ERROR: --base-path must not traverse a symbolic link: $EOG_PARENT" >&2
+      exit 2
+    fi
+  done
+fi
+EOG_DIR="$EOG_PARENT/eyeofgod"
+if [[ -L "$EOG_DIR" ]]; then
+  echo "ERROR: refusing to install through a symbolic link: $EOG_DIR" >&2
+  exit 2
+fi
 BACKUP_DIR="$SITE_ROOT/.eog-backups"
 EOG_URL="${BASE_PATH%/}/eyeofgod"
 if [[ "$BASE_PATH" == "/" ]]; then EOG_URL="/eyeofgod"; fi
@@ -158,6 +178,20 @@ if [[ ! -d "$PACKAGE_DIR/runtime" ]]; then
   echo "ERROR: package is missing its runtime/ directory: $PACKAGE_DIR" >&2
   exit 1
 fi
+if (( ! SKIP_CREATOR )) && [[ -n "$CREATOR_AUTH_FILE" ]]; then
+  if [[ ! -s "$CREATOR_AUTH_FILE" || -L "$CREATOR_AUTH_FILE" ]]; then
+    echo "ERROR: creator auth file does not exist, is empty or is a symbolic link: $CREATOR_AUTH_FILE" >&2
+    exit 1
+  fi
+  CREATOR_AUTH_DIR="$(cd -- "$(dirname -- "$CREATOR_AUTH_FILE")" && pwd)"
+  CREATOR_AUTH_FILE="$CREATOR_AUTH_DIR/$(basename -- "$CREATOR_AUTH_FILE")"
+  case "$CREATOR_AUTH_FILE" in
+    "$SITE_ROOT"/*)
+      echo "ERROR: creator auth file must be stored outside the public site root." >&2
+      exit 1
+      ;;
+  esac
+fi
 if [[ -e "$EOG_DIR" && ! -f "$EOG_DIR/.eog-managed" ]]; then
   echo "ERROR: $EOG_DIR already exists and is not marked as an EOG-managed install." >&2
   echo "Move it aside or choose another site root; EOG will not overwrite it." >&2
@@ -177,11 +211,6 @@ done
 
 # Only expose the dashboard when a real server-side password file is supplied.
 if (( ! SKIP_CREATOR )) && [[ -n "$CREATOR_AUTH_FILE" ]]; then
-  if [[ ! -s "$CREATOR_AUTH_FILE" ]]; then
-    echo "ERROR: creator auth file does not exist or is empty: $CREATOR_AUTH_FILE" >&2
-    exit 1
-  fi
-  CREATOR_AUTH_FILE="$(cd -- "$(dirname -- "$CREATOR_AUTH_FILE")" && pwd)/$(basename -- "$CREATOR_AUTH_FILE")"
   cp -R "$PACKAGE_DIR/runtime/creator" "$EOG_DIR/"
   cat > "$EOG_DIR/creator/.htaccess" <<AUTH
 AuthType Basic
@@ -262,8 +291,7 @@ for current, dirs, files in os.walk(root, followlinks=False):
             changed += 1
 print(f"Eye of God page hooks installed in {changed} HTML file(s); skipped {skipped} file(s) without a usable head/body.")
 if changed == 0:
-    print("ERROR: no HTML pages were patched. Add the documented snippet to your shared page template instead.", file=sys.stderr)
-    sys.exit(1)
+    print("No static HTML pages were patched. The runtime is installed; add the documented hooks to your shared template.")
 PY
 
 echo

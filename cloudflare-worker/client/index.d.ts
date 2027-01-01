@@ -27,6 +27,8 @@ export function createEogClient(options?: EogClientOptions): {
   status(): Promise<Record<string, unknown>>;
   cryptoStatus(): Promise<Record<string, unknown>>;
   storageStatus(): Promise<Record<string, unknown>>;
+  /** Run authenticated PUT/HEAD/GET/DELETE storage verification with temporary cleanup. */
+  verifyStorage(options?: { signal?: AbortSignal }): Promise<Record<string, unknown>>;
   archiveStatus(): Promise<Record<string, unknown>>;
   ingest(record: EogArchiveRecord, options?: { signal?: AbortSignal }): Promise<Record<string, unknown>>;
   checkToken(token: string, options?: { signal?: AbortSignal }): Promise<Record<string, unknown>>;

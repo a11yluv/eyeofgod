@@ -41,7 +41,7 @@ test("ZIP archive round-trips JSONL content", () => {
   assert.ok(archive.byteLength > 0);
 });
 
-import { inspectData, inspectString } from "../src/index.js";
+import { inspectData, inspectString, constantTimeSecretMatch, verifyStorageConnection, hmacSha256 } from "../src/index.js";
 
 test("sensitive data aliases are classified for PGP encryption", () => {
   for (const record of [
@@ -82,8 +82,6 @@ test("excessively nested log payloads are rejected", () => {
   for (let index = 0; index < 14; index++) value = { nested: value };
   assert.throws(() => inspectData(value), /data_nesting_too_deep/);
 });
-
-import { hmacSha256 } from "../src/index.js";
 
 test("AWS Signature V4 HMAC helper matches RFC 4231 test case 1", async () => {
   const key = new Uint8Array(20).fill(0x0b);
@@ -139,5 +137,111 @@ test("proof and API key fields are rejected from archives", () => {
     { csrf: "csrf-secret" },
   ]) {
     assert.throws(() => inspectData(record), /forbidden_log_field/);
+  }
+});
+
+test("sensitive visitor, IP and browser fingerprint aliases force PGP classification", () => {
+  for (const record of [
+    { visitorId: "visitor-123" },
+    { visitorHash: "hash-value" },
+    { ip_addr: "192.0.2.10" },
+    { client_ip_address: "192.0.2.11" },
+    { xForwardedFor: "192.0.2.12" },
+    { browserFingerprint: "browser-hash" },
+    { deviceHash: "device-hash" },
+  ]) {
+    assert.equal(inspectData(record), true, JSON.stringify(record));
+  }
+});
+
+test("ingest secret comparison works across native and portable WebCrypto runtimes", async () => {
+  assert.equal(await constantTimeSecretMatch("correct-secret-value", "correct-secret-value"), true);
+  assert.equal(await constantTimeSecretMatch("incorrect-secret-value", "correct-secret-value"), false);
+  assert.equal(await constantTimeSecretMatch("", "correct-secret-value"), false);
+  assert.equal(await constantTimeSecretMatch("correct-secret-value", ""), false);
+});
+
+test("Hugging Face storage verification PUT/HEAD/GET/DELETE round-trips and cleans up", async () => {
+  const originalFetch = globalThis.fetch;
+  let stored = null;
+  const methods = [];
+  globalThis.fetch = async (_url, init = {}) => {
+    const method = init.method;
+    methods.push(method);
+    if (method === "PUT") {
+      stored = new Uint8Array(init.body);
+      return new Response(null, { status: 200 });
+    }
+    if (method === "HEAD") {
+      return stored
+        ? new Response(null, { status: 200, headers: { "content-length": String(stored.byteLength) } })
+        : new Response(null, { status: 404 });
+    }
+    if (method === "GET") {
+      return stored ? new Response(stored.slice(), { status: 200 }) : new Response(null, { status: 404 });
+    }
+    if (method === "DELETE") {
+      stored = null;
+      return new Response(null, { status: 204 });
+    }
+    return new Response(null, { status: 405 });
+  };
+
+  try {
+    const result = await verifyStorageConnection({
+      HF_S3_ENDPOINT: "https://storage.example.invalid",
+      HF_S3_BUCKET: "EOGS",
+      HF_S3_REGION: "us-east-1",
+      HF_S3_ACCESS_KEY_ID: "test-access-key",
+      HF_S3_SECRET_ACCESS_KEY: "test-secret-key",
+    });
+    assert.equal(result.uploadVerified, true);
+    assert.equal(result.headVerified, true);
+    assert.equal(result.readBackVerified, true);
+    assert.equal(result.cleanupVerified, true);
+    assert.deepEqual(methods, ["PUT", "HEAD", "GET", "DELETE"]);
+    assert.equal(stored, null);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("failed storage read-back still deletes the temporary object", async () => {
+  const originalFetch = globalThis.fetch;
+  let stored = null;
+  const methods = [];
+  globalThis.fetch = async (_url, init = {}) => {
+    const method = init.method;
+    methods.push(method);
+    if (method === "PUT") {
+      stored = new Uint8Array(init.body);
+      return new Response(null, { status: 200 });
+    }
+    if (method === "HEAD") {
+      return new Response(null, { status: 200, headers: { "content-length": String(stored.byteLength) } });
+    }
+    if (method === "GET") return new Response("tampered", { status: 200 });
+    if (method === "DELETE") {
+      stored = null;
+      return new Response(null, { status: 204 });
+    }
+    return new Response(null, { status: 405 });
+  };
+
+  try {
+    await assert.rejects(
+      verifyStorageConnection({
+        HF_S3_ENDPOINT: "https://storage.example.invalid",
+        HF_S3_BUCKET: "EOGS",
+        HF_S3_REGION: "us-east-1",
+        HF_S3_ACCESS_KEY_ID: "test-access-key",
+        HF_S3_SECRET_ACCESS_KEY: "test-secret-key",
+      }),
+      /storage_probe_readback_mismatch/
+    );
+    assert.deepEqual(methods, ["PUT", "HEAD", "GET", "DELETE"]);
+    assert.equal(stored, null);
+  } finally {
+    globalThis.fetch = originalFetch;
   }
 });

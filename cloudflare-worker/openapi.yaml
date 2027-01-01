@@ -27,6 +27,14 @@ paths:
       responses:
         "200": { description: Storage listing succeeded. }
         "502": { description: Storage could not be reached. }
+  /api/v1/storage/verify:
+    post:
+      summary: Verify Hugging Face object storage with a temporary round-trip probe
+      description: Writes a random non-sensitive object, verifies HEAD metadata and GET content SHA-256, then deletes the object. Requires bearer authentication.
+      responses:
+        "200": { description: PUT, HEAD, GET and DELETE all succeeded. }
+        "401": { description: Missing or invalid bearer token. }
+        "502": { description: Storage write, read-back, integrity or cleanup verification failed. }
   /api/v1/crypto/status:
     get:
       security: []

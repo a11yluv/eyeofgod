@@ -105,6 +105,12 @@ export function createEogClient({
     status: () => request("api/v1/status"),
     cryptoStatus: () => request("api/v1/crypto/status"),
     storageStatus: () => request("api/v1/storage/status"),
+    verifyStorage: ({ signal } = {}) => request("api/v1/storage/verify", {
+      method: "POST",
+      body: {},
+      authenticated: true,
+      signal,
+    }),
     archiveStatus: () => request("api/v1/archive/status", { authenticated: true }),
     ingest: (record, { signal } = {}) => request("api/v1/archive/ingest", {
       method: "POST",

@@ -25,10 +25,14 @@ assert.ok(workerSource.includes('loadEpowKernel(wasmUrl)'));
 assert.match(hostedGate, /script-src 'self' 'wasm-unsafe-eval'/, 'Hosted gate CSP must allow WebAssembly compilation.');
 assert.match(standaloneGate, /script-src 'self' 'wasm-unsafe-eval'/, 'Standalone gate CSP must allow WebAssembly compilation.');
 
-const diagnosticsCount = (liveDiagnostics.match(/^\s*area:\s*'/gm) || []).length;
-assert.equal(diagnosticsCount, 54, 'The live diagnostics page should register all 54 current tests.');
-assert.ok(sitePage.includes('CHECKING ' + diagnosticsCount + ' TESTS'), 'Initial diagnostics status should match the registered test count.');
-assert.ok(sitePage.includes('All diagnostics — ' + diagnosticsCount + ' tests'), 'The all-tests option should match the registered test count.');
+const baseDiagnosticsCount = (liveDiagnostics.match(/^\s*name:\s*'/gm) || []).length;
+const extraStart = liveDiagnostics.indexOf('const additionalDiagnostics');
+const extraEnd = liveDiagnostics.indexOf('for (const [area, name, run]', extraStart);
+const extraDiagnosticsCount = (liveDiagnostics.slice(extraStart, extraEnd).match(/^\s*\['/gm) || []).length;
+const diagnosticsCount = baseDiagnosticsCount + extraDiagnosticsCount;
+assert.ok(diagnosticsCount >= 120, 'The live diagnostics page must register at least 120 tests; found ' + diagnosticsCount + '.');
+assert.ok(sitePage.includes('CHECKING 100+ TESTS'), 'Initial diagnostics status should advertise the expanded test suite.');
+assert.ok(sitePage.includes('All diagnostics — 100+ tests'), 'The all-tests option should advertise the expanded test suite.');
 const stylesheetTestStart = liveDiagnostics.indexOf("name: 'Diagnostics stylesheet is loaded'");
 const stylesheetTestEnd = liveDiagnostics.indexOf('    },', stylesheetTestStart);
 const stylesheetTest = liveDiagnostics.slice(stylesheetTestStart, stylesheetTestEnd);

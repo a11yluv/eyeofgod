@@ -55,23 +55,20 @@ assert.ok(!page.includes(' onclick=') && !page.includes(' onload=') && !page.inc
 assert.ok(script.includes('navigator.clipboard.writeText'));
 assert.ok(verifier.includes('support.html') && verifier.includes('support-banner-gram.png'));
 
-function exerciseSupportReturnLink(initialClearance) {
+function exerciseSupportReturnLinks(initialClearance) {
   let storedClearance = initialClearance;
-  const handlers = {};
-  const returnLink = {
-    href: 'site.html#top',
-    addEventListener(type, callback) { handlers[type] = callback; }
-  };
-  const copyButton = {
-    disabled: true,
-    textContent: '',
-    addEventListener() {}
-  };
+  const handlers = [{}, {}];
+  const links = [
+    { href: 'site.html#top', getAttribute() { return 'site.html#top'; }, addEventListener(type, callback) { handlers[0][type] = callback; } },
+    { href: 'site.html#top', getAttribute() { return 'site.html#top'; }, addEventListener(type, callback) { handlers[1][type] = callback; } }
+  ];
+  const copyButton = { disabled: true, textContent: '', addEventListener() {} };
   const statusNode = { textContent: '' };
   const addressNode = { textContent: address };
   const documentStub = {
-    querySelector(selector) {
-      return selector === '.support-return-link' ? returnLink : null;
+    querySelectorAll(selector) {
+      assert.equal(selector, 'a[href^="site.html"]');
+      return links;
     },
     getElementById(id) {
       return ({
@@ -100,8 +97,8 @@ function exerciseSupportReturnLink(initialClearance) {
   });
 
   return {
-    link: returnLink,
-    click: handlers.click,
+    links,
+    clickHandlers: handlers,
     setClearance(value) { storedClearance = value; }
   };
 }
@@ -112,17 +109,22 @@ const validClearance = {
   token: 'ABCDEFGH',
   proof: 'a'.repeat(64)
 };
-const returnTest = exerciseSupportReturnLink(validClearance);
-let returnUrl = new URL(returnTest.link.href);
-assert.equal(returnUrl.pathname, '/project/site.html');
-assert.equal(returnUrl.searchParams.get('eg'), 'ABCDEFGH', 'The return link must preserve the current verified tab token.');
-assert.equal(returnUrl.hash, '#top');
+const returnTest = exerciseSupportReturnLinks(validClearance);
+returnTest.links.forEach((link, index) => {
+  const url = new URL(link.href);
+  assert.equal(url.pathname, '/project/site.html');
+  assert.equal(url.searchParams.get('eg'), 'ABCDEFGH', 'Both the logo and Back to EOG must preserve the verified tab token.');
+  assert.equal(url.hash, '#top');
+});
 returnTest.setClearance({ ...validClearance, token: 'JKLMNPQR' });
-returnTest.click();
-returnUrl = new URL(returnTest.link.href);
-assert.equal(returnUrl.searchParams.get('eg'), 'JKLMNPQR', 'The link must refresh its token immediately before navigation.');
+returnTest.clickHandlers.forEach(handlers => handlers.click());
+returnTest.links.forEach(link => {
+  assert.equal(new URL(link.href).searchParams.get('eg'), 'JKLMNPQR', 'Both return links must refresh their token immediately before navigation.');
+});
 
-const unverifiedReturnTest = exerciseSupportReturnLink(null);
-assert.equal(new URL(unverifiedReturnTest.link.href).searchParams.has('eg'), false, 'An unverified tab must not receive a fabricated token.');
+const unverifiedReturnTest = exerciseSupportReturnLinks(null);
+unverifiedReturnTest.links.forEach(link => {
+  assert.equal(new URL(link.href).searchParams.has('eg'), false, 'Unverified tabs must not receive a fabricated token.');
+});
 
 process.stdout.write('Banner clarity/responsive sizing, token-preserving support return, standalone support page, GRAM address, and copy-control checks passed.\\n');

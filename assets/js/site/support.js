@@ -1,34 +1,35 @@
 (() => {
   'use strict';
 
-  const returnLink = document.querySelector('.support-return-link');
-  if (returnLink) {
+  const returnLinks = Array.from(document.querySelectorAll('a[href^="site.html"]'));
+  if (returnLinks.length) {
     const CLEARANCE_KEY = 'eyeofgod.clearance.v9';
     const TOKEN_PATTERN = /^[A-HJ-NP-Z2-9]{8}$/;
     const PROOF_PATTERN = /^[a-f0-9]{64}$/i;
 
-    function updateReturnDestination() {
-      const destination = new URL('site.html', window.location.href);
-      destination.hash = 'top';
-
+    function updateReturnDestinations() {
+      let clearance = null;
       try {
-        const clearance = JSON.parse(window.sessionStorage.getItem(CLEARANCE_KEY) || 'null');
-        const validClearance = clearance && clearance.version === 9 &&
-          clearance.deviceProfileVersion === 1 &&
-          typeof clearance.token === 'string' && TOKEN_PATTERN.test(clearance.token) &&
-          typeof clearance.proof === 'string' && PROOF_PATTERN.test(clearance.proof);
-
-        if (validClearance) destination.searchParams.set('eg', clearance.token);
+        clearance = JSON.parse(window.sessionStorage.getItem(CLEARANCE_KEY) || 'null');
       } catch (_) {
-        // Keep the plain return URL; the destination guard will show recovery if
-        // this browser cannot access the tab-scoped verification session.
+        // The destination guard will show recovery if session storage is unavailable.
       }
 
-      returnLink.href = destination.href;
+      const validClearance = clearance && clearance.version === 9 &&
+        clearance.deviceProfileVersion === 1 &&
+        typeof clearance.token === 'string' && TOKEN_PATTERN.test(clearance.token) &&
+        typeof clearance.proof === 'string' && PROOF_PATTERN.test(clearance.proof);
+
+      returnLinks.forEach(link => {
+        const destination = new URL(link.getAttribute('href'), window.location.href);
+        destination.searchParams.delete('eg');
+        if (validClearance) destination.searchParams.set('eg', clearance.token);
+        link.href = destination.href;
+      });
     }
 
-    updateReturnDestination();
-    returnLink.addEventListener('click', updateReturnDestination);
+    updateReturnDestinations();
+    returnLinks.forEach(link => link.addEventListener('click', updateReturnDestinations));
   }
 
   const addressNode = document.getElementById('gram-wallet-address');

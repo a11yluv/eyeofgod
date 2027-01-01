@@ -958,10 +958,14 @@
         result.textContent = 'RUNNING';
         result.dataset.result = 'wait';
       }
+      if (row) row.dataset.state = 'wait';
     });
+    applyResultFilter();
     renderSummary();
 
-    await Promise.all(selectedTests.map(async test => {
+    for (let batchStart = 0; batchStart < selectedTests.length; batchStart += 6) {
+      const batch = selectedTests.slice(batchStart, batchStart + 6);
+      await Promise.all(batch.map(async test => {
       const index = tests.indexOf(test);
       let passed = false;
       let failureDetail = '';
@@ -977,7 +981,8 @@
       setRow(index, passed, output);
       appendConsole(passed ? 'PASS' : 'FAIL', test.name, output + ' (' + (performance.now() - started).toFixed(1) + ' ms)');
       renderSummary();
-    }));
+      }));
+    }
 
     scanning = false;
     runButton.disabled = false;

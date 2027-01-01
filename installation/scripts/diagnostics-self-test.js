@@ -264,6 +264,8 @@ check('Live diagnostics includes the metadata test area', () => assert.match(liv
 check('Live diagnostics includes the accessibility test area', () => assert.match(liveDiagnostics, /ACCESSIBILITY/));
 check('Live diagnostics includes the page integrity test area', () => assert.match(liveDiagnostics, /PAGE INTEGRITY/));
 check('Live diagnostics has a 120-test minimum guard', () => assert.match(liveDiagnostics, /tests\.length < 120/));
+check('Live diagnostics limits concurrency to six checks', () => assert.match(liveDiagnostics, /batchStart \+= 6/));
+check('Live diagnostics marks selected checks as waiting', () => assert.match(liveDiagnostics, /row\.dataset\.state = 'wait'/));
 check('Standalone diagnostics contains at least thirty asset probes', () => assert.ok((creatorDiagnostics.match(/'assets\//g) || []).length >= 15));
 check('Standalone diagnostics tests all four gate profiles', () => profileNames.every(profile => creatorDiagnostics.includes("'" + profile + "'")));
 check('Standalone diagnostics checks robots.txt', () => assert.match(creatorDiagnostics, /robots\.txt responds/));

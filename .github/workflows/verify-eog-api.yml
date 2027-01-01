@@ -68,6 +68,25 @@ jobs:
           assert.equal(storage.storage, "connected");
           assert.equal(storage.operation, "ListObjectsV2");
 
+          const privateStatus = await fetch(base + "/api/v1/archive/status", {
+            headers: { accept: "application/json" },
+            redirect: "error",
+            cache: "no-store"
+          });
+          assert.equal(privateStatus.status, 401, "archive queue must require authentication");
+
+          const unauthenticatedIngest = await fetch(base + "/api/v1/archive/ingest", {
+            method: "POST",
+            headers: {
+              accept: "application/json",
+              "content-type": "application/json"
+            },
+            body: "{}",
+            redirect: "error",
+            cache: "no-store"
+          });
+          assert.equal(unauthenticatedIngest.status, 401, "archive ingestion must require authentication");
+
           console.log(JSON.stringify({
             ok: true,
             workerVersion: health.version,

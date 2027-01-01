@@ -229,7 +229,7 @@ printf 'managed\n' > "$EOG_DIR/.eog-managed"
 
 python3 - "$SITE_ROOT" "$BACKUP_DIR" "$EOG_URL" "$BASE_PATH" install <<'PY'
 import os, re, shutil, sys
-root, backup, eog_url, mode = sys.argv[1:]
+root, backup, eog_url, base_path, mode = sys.argv[1:]
 ignored = {".git", ".eog-backups", "eyeofgod", "node_modules", "vendor", "bower_components"}
 head_block = (
     '<!-- EOG-INSTALL:HEAD:BEGIN -->\n'

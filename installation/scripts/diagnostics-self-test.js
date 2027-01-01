@@ -297,6 +297,7 @@ check('Standalone README explains Git Bash requirement', () => assert.match(read
 check('Creator README explains the CSV and console UI', () => assert.match(read('installation/standalone/runtime/creator/README.md'), /CSV/));
 check('Root README lists the Windows launcher', () => assert.match(read('README.md'), /setup\.bat/));
 check('Installation README documents robots helper behavior', () => assert.match(read('installation/README.md'), /crawler-rule helper/));
+check('Installer Python blocks both unpack the base path argument', () => assert.equal((installer.match(/root, backup, eog_url, base_path, mode = sys\.argv\[1:\]/g) || []).length, 2));
 check('Project checks uses Node 22', () => assert.match(read('.github/workflows/project-checks.yml'), /node-version: 22/));
 
 

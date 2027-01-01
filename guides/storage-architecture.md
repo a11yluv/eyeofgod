@@ -66,4 +66,4 @@ GitHub Pages cannot expose its raw HTTP request logs to a separate Worker. The A
 
 ## Operational limits
 
-The current Worker batches at most 100 records per ZIP. This keeps archive creation within Worker memory and CPU budgets. A single oversized record is rejected. Archives are not accumulated to 1 GB in memory; large histories are split into multiple independently verifiable ZIP files.
+The current Worker batches at most 100 records and 256 KiB of queued payload per ZIP, using low-cost compression. This bounds archive creation within Worker memory and CPU budgets. A single oversized record is rejected. Archives are not accumulated to 1 GB in memory; large histories are split into multiple independently verifiable ZIP files.

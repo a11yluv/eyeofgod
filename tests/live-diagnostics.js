@@ -560,22 +560,22 @@
     ['SECURITY CONTROLS', 'No javascript URL links are present', () => Array.from(document.querySelectorAll('[href],[src]')).every(node => !/^\s*javascript:/i.test(node.getAttribute('href') || node.getAttribute('src') || ''))],
     ['SECURITY CONTROLS', 'No password input is present on the public page', () => document.querySelectorAll('input[type="password"]').length === 0],
     ['SECURITY CONTROLS', 'No public form posts data externally', () => Array.from(document.forms).every(form => new URL(form.action, document.baseURI).origin === location.origin)],
-    ['SECURITY CONTROLS', 'No external script origin is loaded', () => Array.from(document.scripts).filter(script => script.src).every(script => new URL(script.src, document.baseURI).origin === location.origin],
+    ['SECURITY CONTROLS', 'No external script origin is loaded', () => Array.from(document.scripts).filter(script => script.src).every(script => new URL(script.src, document.baseURI).origin === location.origin)],
     ['SECURITY CONTROLS', 'External links do not open an unisolated new context', () => Array.from(document.querySelectorAll('a[target="_blank"]')).every(link => /\bnoopener\b/i.test(link.rel) && /\bnoreferrer\b/i.test(link.rel))],
 
     // Robots rules: query once, then inspect individual crawler decisions.
     ['ROBOTS & CRAWL', 'robots.txt responds from the same origin', async () => {
-      const response = await fetch(new URL('../../robots.txt', document.baseURI), { cache: 'no-store', credentials: 'same-origin' });
+      const response = await fetch(new URL('robots.txt', new URL('.', document.baseURI)), { cache: 'no-store', credentials: 'same-origin' });
       if (!response.ok) throw new Error('robots.txt returned HTTP ' + response.status);
       return true;
     }],
-    ['ROBOTS & CRAWL', 'Northstar decoy is disallowed', async () => /Disallow:\s*\/admin\.html/im.test(await fetch(new URL('../../robots.txt', document.baseURI)).then(response => response.text()))],
-    ['ROBOTS & CRAWL', 'Bodies decoy is disallowed', async () => /Disallow:\s*\/v2\/admin\.html/im.test(await fetch(new URL('../../robots.txt', document.baseURI)).then(response => response.text()))],
-    ['ROBOTS & CRAWL', 'Installed runtime decoys are disallowed', async () => /Disallow:\s*\/eyeofgod\/admin\.html/im.test(await fetch(new URL('../../robots.txt', document.baseURI)).then(response => response.text()))],
-    ['ROBOTS & CRAWL', 'Creator diagnostics is disallowed', async () => /Disallow:\s*\/eyeofgod\/creator\//im.test(await fetch(new URL('../../robots.txt', document.baseURI)).then(response => response.text()))],
-    ['ROBOTS & CRAWL', 'Tokenised query URLs are disallowed', async () => /Disallow:\s*\/\*\?eg=/im.test(await fetch(new URL('../../robots.txt', document.baseURI)).then(response => response.text()))],
-    ['ROBOTS & CRAWL', 'Asset paths remain explicitly allowed', async () => /Allow:\s*\/eyeofgod\/assets\//im.test(await fetch(new URL('../../robots.txt', document.baseURI)).then(response => response.text()))],
-    ['ROBOTS & CRAWL', 'Worker scripts are not disallowed', async () => !/Disallow:[^\r\n]*(?:pow-worker|decoy-worker)\.js/i.test(await fetch(new URL('../../robots.txt', document.baseURI)).then(response => response.text()))],
+    ['ROBOTS & CRAWL', 'Northstar decoy is disallowed', async () => /Disallow:\s*\/admin\.html/im.test(await fetch(new URL('robots.txt', new URL('.', document.baseURI))).then(response => response.text()))],
+    ['ROBOTS & CRAWL', 'Bodies decoy is disallowed', async () => /Disallow:\s*\/v2\/admin\.html/im.test(await fetch(new URL('robots.txt', new URL('.', document.baseURI))).then(response => response.text()))],
+    ['ROBOTS & CRAWL', 'Installed runtime decoys are disallowed', async () => /Disallow:\s*\/eyeofgod\/admin\.html/im.test(await fetch(new URL('robots.txt', new URL('.', document.baseURI))).then(response => response.text()))],
+    ['ROBOTS & CRAWL', 'Creator diagnostics is disallowed', async () => /Disallow:\s*\/eyeofgod\/creator\//im.test(await fetch(new URL('robots.txt', new URL('.', document.baseURI))).then(response => response.text()))],
+    ['ROBOTS & CRAWL', 'Tokenised query URLs are disallowed', async () => /Disallow:\s*\/\*\?eg=/im.test(await fetch(new URL('robots.txt', new URL('.', document.baseURI))).then(response => response.text()))],
+    ['ROBOTS & CRAWL', 'Asset paths remain explicitly allowed', async () => /Allow:\s*\/eyeofgod\/assets\//im.test(await fetch(new URL('robots.txt', new URL('.', document.baseURI))).then(response => response.text()))],
+    ['ROBOTS & CRAWL', 'Worker scripts are not disallowed', async () => !/Disallow:[^\r\n]*(?:pow-worker|decoy-worker)\.js/i.test(await fetch(new URL('robots.txt', new URL('.', document.baseURI))).then(response => response.text()))],
 
     // Diagnostics spreadsheet and output console.
     ['DIAGNOSTICS UI', 'Diagnostics catalogue exceeds 100 checks', () => tests.length > 100],
@@ -623,8 +623,8 @@
   }
 
 
-  if (tests.length !== tests.length) {
-    throw new Error('Diagnostics catalogue integrity failure.');
+  if (tests.length < 120) {
+    throw new Error('Expected at least 120 live diagnostics checks; found ' + tests.length + '.');
   }
 
   function readClearance() {

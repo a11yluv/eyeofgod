@@ -21,6 +21,7 @@
 
   fetch(API_URL, {
     method: 'POST',
+    body: '',
     mode: 'cors',
     credentials: 'omit',
     cache: 'no-store',

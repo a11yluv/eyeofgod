@@ -2,7 +2,7 @@ import * as openpgp from "openpgp";
 import { strToU8, zipSync } from "fflate";
 
 const SERVICE = "eye-of-god-api";
-const VERSION = "1.0.2";
+const VERSION = "1.0.3";
 const MAX_BODY_BYTES = 64 * 1024;
 const MAX_ARCHIVE_ROWS = 100;
 const MAX_ARCHIVE_BATCH_BYTES = 256 * 1024;
@@ -61,6 +61,21 @@ async function hmacHex(secret, value) {
     new TextEncoder().encode(value)
   );
   return bytesToHex(signature);
+}
+
+export async function hmacSha256(keyBytes, value) {
+  const key = await crypto.subtle.importKey(
+    "raw",
+    keyBytes,
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"]
+  );
+  return new Uint8Array(await crypto.subtle.sign(
+    "HMAC",
+    key,
+    new TextEncoder().encode(value)
+  ));
 }
 
 async function constantTimeSecretMatch(provided, expected) {
@@ -534,8 +549,16 @@ async function handleRequest(request, env) {
       }
       await response.body?.cancel();
       return json({ ok: true, storage: "connected", operation: "ListObjectsV2" }, 200, cors || {});
-    } catch (_) {
-      return json({ ok: false, storage: "unavailable" }, 502, cors || {});
+    } catch (error) {
+      console.error(JSON.stringify({
+        event: "storage_probe_failed",
+        code: error instanceof Error ? error.message : "unknown",
+      }));
+      return json({
+        ok: false,
+        storage: "unavailable",
+        error: error instanceof Error ? error.message : "storage_probe_failed",
+      }, 502, cors || {});
     }
   }
 

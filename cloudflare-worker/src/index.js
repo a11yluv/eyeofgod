@@ -367,7 +367,7 @@ async function signedListObjectsV2(env) {
   });
 }
 
-async function verifyStorageConnection(env) {
+export async function verifyStorageConnection(env) {
   const payload = strToU8("Eye of God storage connectivity verification\n");
   const expectedSha256 = await sha256Hex(payload);
   const objectKey = "_eog-healthchecks/" + crypto.randomUUID() + ".txt";

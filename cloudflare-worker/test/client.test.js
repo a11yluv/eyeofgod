@@ -85,3 +85,24 @@ test("malformed server responses fail closed", async () => {
   });
   await assert.rejects(() => client.health(), /invalid response/);
 });
+
+test("storage verification is authenticated and sends a single POST", async () => {
+  const mock = mockFetch(async () => Response.json({
+    ok: true,
+    storage: "verified",
+    verification: { uploadVerified: true, readBackVerified: true, cleanupVerified: true },
+  }));
+  const client = createEogClient({
+    baseUrl: "https://eog-api.example.invalid",
+    token: "x".repeat(48),
+    fetchImpl: mock.fetchImpl,
+  });
+
+  const result = await client.verifyStorage();
+  assert.equal(result.storage, "verified");
+  assert.match(mock.calls[0].url, /\/api\/v1\/storage\/verify$/);
+  assert.equal(mock.calls[0].options.method, "POST");
+  assert.equal(mock.calls[0].options.headers.authorization, "Bearer " + "x".repeat(48));
+  assert.equal(mock.calls[0].options.redirect, "error");
+  assert.equal(mock.calls[0].options.body, "{}");
+});

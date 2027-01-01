@@ -179,7 +179,7 @@ if [[ ! -d "$PACKAGE_DIR/runtime" ]]; then
   exit 1
 fi
 if (( ! SKIP_CREATOR )) && [[ -n "$CREATOR_AUTH_FILE" ]]; then
-  if [[ ! -s "$CREATOR_AUTH_FILE" || -L "$CREATOR_AUTH_FILE" ]]; then
+  if [[ ! -f "$CREATOR_AUTH_FILE" || ! -s "$CREATOR_AUTH_FILE" || -L "$CREATOR_AUTH_FILE" ]]; then
     echo "ERROR: creator auth file does not exist, is empty or is a symbolic link: $CREATOR_AUTH_FILE" >&2
     exit 1
   fi

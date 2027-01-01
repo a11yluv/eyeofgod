@@ -19,6 +19,16 @@ if bash "$ROOT/install.sh" --package-dir "$ROOT" --site-root "$SITE" --ref ../ot
   echo "Installer accepted a parent-directory repository ref." >&2
   exit 1
 fi
+if bash "$ROOT/install.sh" --package-dir "$ROOT" --site-root "$SITE" --base-path /double//segment --skip-creator-dashboard >/dev/null 2>&1; then
+  echo "Installer accepted an empty base-path segment." >&2
+  exit 1
+fi
+printf 'user:hashed-password\n' > "$SITE/creator.htpasswd"
+if bash "$ROOT/install.sh" --package-dir "$ROOT" --site-root "$SITE" --base-path /demo/nested --creator-auth-file "$SITE/creator.htpasswd" >/dev/null 2>&1; then
+  echo "Installer accepted a creator password file inside the public document root." >&2
+  exit 1
+fi
+test ! -e "$SITE/demo"
 mkdir -p "$TEMP/outside-root"
 ln -s "$TEMP/outside-root" "$SITE/linked"
 if bash "$ROOT/install.sh" --package-dir "$ROOT" --site-root "$SITE" --base-path /linked --skip-creator-dashboard >/dev/null 2>&1; then

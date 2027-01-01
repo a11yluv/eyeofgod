@@ -2,13 +2,14 @@ import * as openpgp from "openpgp";
 import { strToU8, zipSync } from "fflate";
 
 const SERVICE = "eye-of-god-api";
-const VERSION = "1.0.0";
+const VERSION = "1.0.1";
 const MAX_BODY_BYTES = 64 * 1024;
 const MAX_ARCHIVE_ROWS = 100;
+const MAX_ARCHIVE_BATCH_BYTES = 256 * 1024;
 const TOKEN_FINGERPRINT_RETENTION_DAYS = 90;
 const CATEGORIES = new Set(["visitors", "crawler", "bots", "errors", "audit"]);
 const FORBIDDEN_LOG_FIELD = /^(?:token|.*token.*|authorization|cookie|set-cookie|password|secret|private.?key|access.?key|secretaccesskey)$/i;
-const SENSITIVE_FIELD = /^(?:email|ip|ipaddress|user|userid|username|fullname|phone|address|useragent|deviceid|sessionid|session|fingerprint|location)$/i;
+const SENSITIVE_FIELD = /^(?:email(?:address)?|ip(?:address)?|user(?:id|name)?|fullname|firstname|lastname|displayname|phone(?:number)?|address|useragent|deviceid|session(?:id)?|fingerprint|location|geolocation)$/i;
 
 function json(body, status = 200, cors = {}) {
   return new Response(JSON.stringify(body, null, 2), {
@@ -320,7 +321,7 @@ async function uploadArchive(env, category, encrypted, rows) {
     files["records/" + row.id + "." + extension] = strToU8(content);
   }
 
-  const archiveBytes = zipSync(files, { level: 6 });
+  const archiveBytes = zipSync(files, { level: 1 });
   const ids = rows.map((row) => row.id);
   const batchId = (await sha256Hex(ids.join("\n"))).slice(0, 24);
   const createdAt = String(rows[0].created_at);
@@ -375,7 +376,17 @@ async function flushArchiveQueue(env) {
         "WHERE category = ? AND encrypted = ? ORDER BY created_at, id LIMIT ?"
       ).bind(category, encrypted, MAX_ARCHIVE_ROWS).all();
 
-      const rows = query.results || [];
+      const available = query.results || [];
+      if (!available.length) continue;
+
+      const rows = [];
+      let batchBytes = 0;
+      for (const row of available) {
+        const rowBytes = new TextEncoder().encode(row.payload).byteLength;
+        if (rows.length > 0 && batchBytes + rowBytes > MAX_ARCHIVE_BATCH_BYTES) break;
+        rows.push(row);
+        batchBytes += rowBytes;
+      }
       if (!rows.length) continue;
       results.push(await uploadArchive(env, category, Boolean(encrypted), rows));
     }
@@ -543,6 +554,17 @@ async function handleRequest(request, env) {
     }
   }
 
+  if (request.method === "GET" && url.pathname === "/api/v1/archive/status") {
+    if (!await isAuthorized(request, env)) {
+      return json({ ok: false, error: "unauthorized" }, 401, cors || {});
+    }
+    try {
+      return json({ ok: true, pending: await getQueueStatus(env) }, 200, cors || {});
+    } catch (_) {
+      return json({ ok: false, error: "archive_status_failed" }, 502, cors || {});
+    }
+  }
+
   if (request.method === "POST" && url.pathname.startsWith("/api/v1/")) {
     if (!await isAuthorized(request, env)) {
       return json({ ok: false, error: "unauthorized" }, 401, cors || {});
@@ -589,13 +611,6 @@ async function handleRequest(request, env) {
       }
     }
 
-    if (url.pathname === "/api/v1/archive/status") {
-      try {
-        return json({ ok: true, pending: await getQueueStatus(env) }, 200, cors || {});
-      } catch (_) {
-        return json({ ok: false, error: "archive_status_failed" }, 502, cors || {});
-      }
-    }
   }
 
   if (

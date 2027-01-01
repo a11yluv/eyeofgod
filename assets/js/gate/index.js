@@ -259,7 +259,8 @@
   let cores = Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 2) - 1));
   const nonce = Array.from(crypto.getRandomValues(new Uint8Array(32)))
     .map(value => value.toString(16).padStart(2, '0')).join('');
-  const workerUrl = new URL('assets/js/gate/pow-worker.js?v=12', location.href);
+  const workerUrl = new URL('assets/js/gate/pow-worker.js?v=13', location.href);
+  const wasmUrl = new URL('assets/wasm/epow-kernel.wasm?v=1', location.href);
   let classificationReady = false;
   let currentBrowserSignals = null;
   let activeRun = 0;
@@ -334,6 +335,8 @@
       weakerSignals: browserSignals.weakerSignals.slice(),
       gpuRenderer: browserSignals.gpu.renderer || null,
       systemCheck: browserSignals.systemCheck || null,
+      proofEngine: 'EPoW',
+      highTrustEngineVersion: 1,
       signals: { ...inputSignals },
       assessedAt: new Date().toISOString()
     };
@@ -358,6 +361,10 @@
   }
 
   function finish(result, browserSignals) {
+    if (result.proofEngine !== 'EPoW' || result.highTrustEngineVersion !== 1) {
+      rate.textContent = 'PROOF ENGINE VERIFY ERROR';
+      return;
+    }
     const assessment = makeAssessment(browserSignals);
     const token = createSessionToken();
     const clearance = {
@@ -366,6 +373,8 @@
       profile: challengeProfile,
       proof: result.proof,
       deviceProfileVersion: 1,
+      proofEngine: 'EPoW',
+      highTrustEngineVersion: 1,
       challenge: nonce,
       stageOneCounter: result.stageOneCounter,
       stageOneHash: result.stageOneHash,
@@ -466,6 +475,7 @@
     };
     worker.postMessage({
       mode: 'remaining',
+      wasmUrl: wasmUrl.href,
       salt: SALT,
       nonce: nonce,
       stageOneHash: candidate.hash,
@@ -597,6 +607,7 @@
     detectVirtualTimeTampering(),
     window.EOGSystemCheck.run({
       workerUrl: workerUrl.href,
+      wasmUrl: wasmUrl.href,
       isPhone: !!(browserSignals.device && browserSignals.device.isPhone)
     })
   ]);

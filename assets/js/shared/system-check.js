@@ -70,8 +70,91 @@
     else if (cores <= 4 || (memoryGiB !== null && memoryGiB <= 4) || hashBatchMs > 100) capacityTier = 'balanced';
     return {capacityTier, recommendedWorkers: Math.max(1, Math.min(4, workers))};
   }
-  async function checkWorker(workerUrl) {
-    const unavailable = {ok:false, roundTrip:false, crypto:false, bigInt:false, memory:false, hashBatchMs:null};
+  function referenceMixMemory(words, rounds, accesses, initialSeed) {
+    const memory = new Uint32Array(words);
+    let seed = initialSeed >>> 0;
+    for (let index = 0; index < words; index++) {
+      seed = (Math.imul(seed ^ index, 1664525) + 1013904223) >>> 0;
+      memory[index] = seed;
+    }
+    for (let round = 0; round < rounds; round++) {
+      for (let access = 0; access < accesses; access++) {
+        seed = (Math.imul(seed ^ (round + access), 1664525) + 1013904223) >>> 0;
+        const index = seed % words;
+        const next = (index + 104729) % words;
+        memory[index] = (memory[index] ^ memory[next] ^ seed) >>> 0;
+      }
+    }
+    return { memory: memory, seed: seed };
+  }
+
+  function bigintToLimbs(value, target) {
+    let remaining = value;
+    for (let index = 0; index < 17; index++) {
+      target[index] = Number(remaining & 0xffffffffn);
+      remaining >>= 32n;
+    }
+  }
+
+  function limbsToBigint(source) {
+    let value = 0n;
+    for (let index = 16; index >= 0; index--) value = (value << 32n) + BigInt(source[index]);
+    return value;
+  }
+
+  async function verifyWasmKernel(wasmUrl) {
+    try {
+      if (!wasmUrl || typeof WebAssembly !== 'object') return false;
+      const response = await fetch(wasmUrl, { cache: 'force-cache', credentials: 'same-origin' });
+      if (!response.ok) return false;
+      const result = await WebAssembly.instantiate(await response.arrayBuffer(), {});
+      const kernel = result.instance.exports;
+      if (!kernel.memory || typeof kernel.eog_alloc !== 'function' ||
+          typeof kernel.eog_mix_memory !== 'function' ||
+          typeof kernel.eog_submath !== 'function' ||
+          typeof kernel.eog_modular_work !== 'function') return false;
+
+      const reserveBytes = 131072 + 8192;
+      if (kernel.memory.buffer.byteLength < reserveBytes) {
+        kernel.memory.grow(Math.ceil((reserveBytes - kernel.memory.buffer.byteLength) / 65536));
+      }
+      const memoryPointer = kernel.eog_alloc(64 * 4) >>> 0;
+      if (memoryPointer < 131072 || memoryPointer + 64 * 4 > kernel.memory.buffer.byteLength) return false;
+      const wasmSeed = kernel.eog_mix_memory(memoryPointer, 64, 4, 8, 0x12345678) >>> 0;
+      const wasmMemory = new Uint32Array(kernel.memory.buffer, memoryPointer, 64);
+      const reference = referenceMixMemory(64, 4, 8, 0x12345678);
+      const memoryMatches = wasmSeed === reference.seed &&
+        wasmMemory.every((value, index) => value === reference.memory[index]);
+
+      const wasmSubmath = kernel.eog_submath(0x12345678, 10) >>> 0;
+      let expectedSubmath = BigInt(0x12345678);
+      const submathModulus = BigInt('4294967291');
+      for (let step = 0; step < 10; step++) expectedSubmath = (expectedSubmath * expectedSubmath) % submathModulus;
+      const submathMatches = wasmSubmath === Number(expectedSubmath);
+
+      const modularPointer = kernel.eog_alloc(17 * 4) >>> 0;
+      if (!modularPointer || modularPointer + 17 * 4 > kernel.memory.buffer.byteLength) return false;
+      const modularLimbs = new Uint32Array(kernel.memory.buffer, modularPointer, 17);
+      const mersenneModulus = (1n << 521n) - 1n;
+      const initialValue = BigInt('0x123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef') % mersenneModulus;
+      bigintToLimbs(initialValue, modularLimbs);
+      kernel.eog_modular_work(modularPointer, 48);
+      let expectedModular = initialValue;
+      for (let step = 0; step < 48; step++) expectedModular = (expectedModular * expectedModular) % mersenneModulus;
+      const modularMatches = limbsToBigint(modularLimbs) === expectedModular;
+      return memoryMatches && submathMatches && modularMatches;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  window.EOGHighTrustEngine = Object.freeze({
+    version: 1,
+    verifyWasmKernel: verifyWasmKernel
+  });
+
+  async function checkWorker(workerUrl, wasmUrl) {
+    const unavailable = {ok:false, roundTrip:false, crypto:false, bigInt:false, memory:false, hteWasm:false, hashBatchMs:null};
     if (typeof Worker !== 'function' || !workerUrl) return unavailable;
     return new Promise(resolve => {
       let worker;
@@ -93,11 +176,12 @@
           finish({
             ok:message.ok === true, roundTrip:true, crypto:message.sha256KnownAnswer === true,
             random:message.random === true, bigInt:message.bigInt === true, memory:message.memory === true,
+            hteWasm:message.hteWasm === true,
             hashBatchMs:Number.isFinite(message.hashBatchMs) ? message.hashBatchMs : null
           });
         };
         worker.onerror = () => finish(unavailable);
-        worker.postMessage({mode:'self-test'});
+        worker.postMessage({mode:'self-test', wasmUrl:wasmUrl});
       } catch (_) { finish(unavailable); }
     });
   }
@@ -109,7 +193,10 @@
     const bigInt = checkBigInt();
     const memory = checkMemory();
     const sessionStorage = checkSessionStorage();
-    const worker = await checkWorker(settings.workerUrl);
+    const [worker, hteWasm] = await Promise.all([
+      checkWorker(settings.workerUrl, settings.wasmUrl),
+      window.EOGHighTrustEngine.verifyWasmKernel(settings.wasmUrl)
+    ]);
     const plan = planWorkload({
       hardwareConcurrency:navigator.hardwareConcurrency,
       deviceMemory:navigator.deviceMemory,
@@ -119,12 +206,13 @@
     const checks = {
       mainSha256, secureRandom, workerRoundTrip:worker.roundTrip, workerSha256:worker.crypto,
       workerRandom:worker.random,
-      workerBigInt:worker.bigInt, workerMemory:worker.memory, bigInt, memory,
+      workerBigInt:worker.bigInt, workerMemory:worker.memory,
+      workerHteWasm:worker.hteWasm, hteWasm:hteWasm, bigInt, memory,
       sessionStorage, webAssembly
     };
-    const required = ['mainSha256','secureRandom','workerRoundTrip','workerSha256','workerRandom','workerBigInt','workerMemory','bigInt','memory','sessionStorage'];
+    const required = ['mainSha256','secureRandom','workerRoundTrip','workerSha256','workerRandom','workerBigInt','workerMemory','workerHteWasm','hteWasm','bigInt','memory','sessionStorage'];
     return {
-      version:1, ready:required.every(name => checks[name] === true), checks,
+      version:1, highTrustEngineVersion:1, proofEngine:'EPoW', ready:required.every(name => checks[name] === true), checks,
       capacityTier:plan.capacityTier, recommendedWorkers:plan.recommendedWorkers,
       workerHashBatchMs:worker.hashBatchMs
     };

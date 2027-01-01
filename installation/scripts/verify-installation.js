@@ -5,8 +5,9 @@ const path = require('node:path');
 const validateConfig = require('./validate-config');
 
 const requiredFiles = [
-  'index.html', 'site.html', 'admin.html', 'v2/admin.html',
-  'assets/images/eye-base.png', 'assets/images/eye-pupil.png',
+  'index.html', 'site.html', 'support.html', 'admin.html', 'v2/admin.html',
+  'assets/images/eye-base.png', 'assets/images/eye-pupil.png', 'assets/images/support-banner-gram.png',
+  'assets/css/support.css', 'assets/js/site/support.js',
   'assets/css/index.css', 'assets/css/admin.css',
   'assets/js/gate/index.js', 'assets/js/gate/pow-worker.js',
   'assets/js/shared/system-check.js',

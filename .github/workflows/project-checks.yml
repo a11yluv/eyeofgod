@@ -45,6 +45,9 @@ jobs:
       - name: Verify browser system-check workload governor
         run: node installation/scripts/system-check-self-test.js
 
+      - name: Verify GRAM support page
+        run: node installation/scripts/support-page-self-test.js
+
       - name: Verify required project files
         run: node installation/scripts/verify-installation.js .
 

@@ -27,7 +27,8 @@ To publish with GitHub Pages, open **Settings → Pages**, choose **Deploy from 
 | Component | Entry point | Purpose |
 | --- | --- | --- |
 | Verification gate | `index.html` | Runs browser assessment and proof-of-work. |
-| Project introduction | `site.html` | Shows the destination after the session guard succeeds; includes live diagnostics. |
+| Project introduction | `site.html` | Shows the destination after the session guard succeeds; includes live diagnostics and the support banner. |
+| Support page | `support.html` | Shows the public GRAM receiving address and a copy control for voluntary direct-wallet donations. |
 | Administration decoy | `admin.html` | Read-only operations-console honeypot with a bounded background workload. |
 | The Bodies | `v2/admin.html` | Unstyled cat-image honeypot with a bounded background workload. |
 | Viewer Confidence | `assets/js/decoys/viewer-confidence.js` | In-memory browser-signal assessment for honeypot pages. |
@@ -44,6 +45,7 @@ To publish with GitHub Pages, open **Settings → Pages**, choose **Deploy from 
 │   └── workflows/
 ├── index.html
 ├── site.html
+├── support.html
 ├── admin.html
 ├── v2/
 │   └── admin.html

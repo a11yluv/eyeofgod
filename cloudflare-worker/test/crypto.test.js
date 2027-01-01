@@ -82,3 +82,15 @@ test("excessively nested log payloads are rejected", () => {
   for (let index = 0; index < 14; index++) value = { nested: value };
   assert.throws(() => inspectData(value), /data_nesting_too_deep/);
 });
+
+import { hmacSha256 } from "../src/index.js";
+
+test("AWS Signature V4 HMAC helper matches RFC 4231 test case 1", async () => {
+  const key = new Uint8Array(20).fill(0x0b);
+  const signature = await hmacSha256(key, "Hi There");
+  const hex = Array.from(signature, byte => byte.toString(16).padStart(2, "0")).join("");
+  assert.equal(
+    hex,
+    "b0344c61d8db38535ca8afceaf0bf12b881dc200c9833da726e9376c2e32cff7"
+  );
+});

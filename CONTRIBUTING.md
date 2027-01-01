@@ -21,7 +21,7 @@ Then open [http://localhost:8000](http://localhost:8000). Avoid opening the page
 
 ## Run the checks
 
-Use Node.js 20 or later. From the repository root:
+Use Node.js 22 for the Cloudflare Worker package and Node.js 20 or later for the dependency-free installation library. From the repository root:
 
 ```sh
 node installation/scripts/validate-config.js installation/config.json
@@ -29,7 +29,7 @@ node installation/scripts/self-test.js
 node installation/scripts/verify-installation.js .
 ```
 
-GitHub Actions also checks the syntax of tracked JavaScript files and runs these validation commands for pushes to `main` and pull requests. No package installation is needed.
+GitHub Actions also checks the syntax of tracked JavaScript files, runs the installation checks, uses `npm ci` from the Worker lockfile, audits dependencies, and runs the Worker/API-client tests. The installation library itself has no third-party dependencies.
 
 ## Runtime and safety expectations
 

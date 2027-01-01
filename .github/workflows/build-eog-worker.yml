@@ -12,6 +12,12 @@ on:
 permissions:
   contents: write
 
+# Only one build may update the deployment branch at a time. Without this,
+# parallel pushes can race and leave an older bundle at the branch tip.
+concurrency:
+  group: eog-worker-build-main
+  cancel-in-progress: false
+
 jobs:
   build:
     name: Test and bundle EOG API

@@ -111,9 +111,17 @@ for (const [label, args] of [
   if (result.status !== 0) errors.push(label + ': ' + (result.stderr || result.stdout).trim());
 }
 if (!errors.length) {
-  const result = spawnSync('bash', [path.join(root, 'tests/installer-test.sh')], { encoding:'utf8', timeout:30000 });
-  if (result.status !== 0) errors.push('installer integration test: ' + (result.stderr || result.stdout).trim());
-  else console.log((result.stdout || '').trim());
+  const testPath = path.join(root, 'tests/installer-test.sh');
+  const result = spawnSync('bash', [testPath], { encoding:'utf8', timeout:30000 });
+  if (result.status !== 0) {
+    const trace = spawnSync('bash', ['-x', testPath], { encoding:'utf8', timeout:30000 });
+    errors.push(
+      'installer integration test exited ' + result.status + '.\\nSTDOUT:\\n' + (trace.stdout || result.stdout || '') +
+      '\\nSTDERR / SHELL TRACE:\\n' + (trace.stderr || result.stderr || '')
+    );
+  } else {
+    console.log((result.stdout || '').trim());
+  }
 }
 
 if (errors.length) {

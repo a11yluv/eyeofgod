@@ -30,22 +30,63 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
-          cache-dependency-path: cloudflare-worker/package.json
 
-      - name: Install pinned dependencies
+      - name: Generate the dependency lockfile once
+        id: lockfile
         working-directory: cloudflare-worker
-        run: npm install --no-audit --no-fund
+        shell: bash
+        run: |
+          if [ -f package-lock.json ]; then
+            echo "generated=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+          echo "generated=true" >> "$GITHUB_OUTPUT"
 
-      - name: Test encryption and archive formats
+      - name: Commit generated dependency lockfile
+        if: steps.lockfile.outputs.generated == 'true'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require("node:fs");
+            const content = fs.readFileSync("cloudflare-worker/package-lock.json").toString("base64");
+            await github.rest.repos.createOrUpdateFileContents({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              path: "cloudflare-worker/package-lock.json",
+              message: "Lock EOG Worker dependency tree",
+              content,
+              branch: "main"
+            });
+            core.notice("Committed package-lock.json. The next serialized build will install with npm ci.");
+
+      - name: Install exact locked dependencies
+        if: steps.lockfile.outputs.generated != 'true'
+        working-directory: cloudflare-worker
+        run: npm ci --ignore-scripts --no-audit --no-fund
+
+      - name: Audit dependency tree
+        if: steps.lockfile.outputs.generated != 'true'
+        working-directory: cloudflare-worker
+        run: npm audit --audit-level=high
+
+      - name: Check Worker and client syntax
+        if: steps.lockfile.outputs.generated != 'true'
+        working-directory: cloudflare-worker
+        run: npm run check
+
+      - name: Test encryption, archives and server client
+        if: steps.lockfile.outputs.generated != 'true'
         working-directory: cloudflare-worker
         run: npm test
 
       - name: Build Worker bundle
+        if: steps.lockfile.outputs.generated != 'true'
         working-directory: cloudflare-worker
         run: npm run build
 
       - name: Publish checksummed bundle parts to the deployment branch
+        if: steps.lockfile.outputs.generated != 'true'
         uses: actions/github-script@v7
         with:
           script: |

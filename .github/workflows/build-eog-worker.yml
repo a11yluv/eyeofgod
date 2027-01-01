@@ -45,7 +45,7 @@ jobs:
 
       - name: Commit generated dependency lockfile
         if: steps.lockfile.outputs.generated == 'true'
-        uses: actions/github-script@v7
+        uses: actions/github-script@v9
         with:
           script: |
             const fs = require("node:fs");
@@ -87,7 +87,7 @@ jobs:
 
       - name: Publish checksummed bundle parts to the deployment branch
         if: steps.lockfile.outputs.generated != 'true'
-        uses: actions/github-script@v7
+        uses: actions/github-script@v9
         with:
           script: |
             const fs = require("node:fs");

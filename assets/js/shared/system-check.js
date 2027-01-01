@@ -14,6 +14,18 @@
       return toHex(await window.crypto.subtle.digest('SHA-256', new TextEncoder().encode('abc'))) === SHA256_ABC;
     } catch (_) { return false; }
   }
+  async function checkMainPbkdf2() {
+    try {
+      if (!window.crypto || !window.crypto.subtle) return false;
+      const key = await window.crypto.subtle.importKey(
+        'raw', new TextEncoder().encode('password'), 'PBKDF2', false, ['deriveBits']
+      );
+      const result = await window.crypto.subtle.deriveBits({
+        name:'PBKDF2', salt:new TextEncoder().encode('salt'), iterations:1, hash:'SHA-512'
+      }, key, 512);
+      return toHex(result) === '867f70cf1ade02cff3752599a3a53dc4af34c7a669815ae5d513554e1c8cf252c02d470a285a0501bad999bfe943c08f050235d7d68b1da55e63f73b60a57fce';
+    } catch (_) { return false; }
+  }
   function checkSecureRandom() {
     try {
       if (!window.crypto || typeof window.crypto.getRandomValues !== 'function') return false;
@@ -154,12 +166,21 @@
   });
 
   async function checkWorker(workerUrl, wasmUrl) {
-    const unavailable = {ok:false, roundTrip:false, crypto:false, bigInt:false, memory:false, hteWasm:false, hashBatchMs:null};
-    if (typeof Worker !== 'function' || !workerUrl) return unavailable;
+    const unavailable = {
+      ok:false, roundTrip:false, crypto:false, pbkdf2:false, random:false,
+      bigInt:false, memory:false, hteWasm:false, hashBatchMs:null,
+      error:'worker-unavailable'
+    };
+    if (typeof Worker !== 'function' || !workerUrl) {
+      return {...unavailable, error:'worker-api-unavailable'};
+    }
     return new Promise(resolve => {
       let worker;
       let settled = false;
-      const timer = window.setTimeout(() => finish(unavailable), 4000);
+      const timer = window.setTimeout(
+        () => finish({...unavailable, error:'worker-self-test-timeout'}),
+        10000
+      );
       function finish(result) {
         if (settled) return;
         settled = true;
@@ -171,23 +192,36 @@
         worker = new Worker(workerUrl);
         worker.onmessage = event => {
           const message = event.data || {};
-          if (message.type === 'error') return finish(unavailable);
+          if (message.type === 'error') {
+            return finish({...unavailable, error:String(message.message || 'worker-self-test-error')});
+          }
           if (message.type !== 'self-test') return;
           finish({
-            ok:message.ok === true, roundTrip:true, crypto:message.sha256KnownAnswer === true,
-            random:message.random === true, bigInt:message.bigInt === true, memory:message.memory === true,
+            ok:message.ok === true, roundTrip:true,
+            crypto:message.sha256KnownAnswer === true,
+            pbkdf2:message.pbkdf2 === true,
+            random:message.random === true,
+            bigInt:message.bigInt === true,
+            memory:message.memory === true,
             hteWasm:message.hteWasm === true,
-            hashBatchMs:Number.isFinite(message.hashBatchMs) ? message.hashBatchMs : null
+            hashBatchMs:Number.isFinite(message.hashBatchMs) ? message.hashBatchMs : null,
+            error:null
           });
         };
-        worker.onerror = () => finish(unavailable);
+        worker.onerror = event => finish({
+          ...unavailable,
+          error:String(event && event.message ? event.message : 'worker-runtime-error')
+        });
         worker.postMessage({mode:'self-test', wasmUrl:wasmUrl});
-      } catch (_) { finish(unavailable); }
+      } catch (error) {
+        finish({...unavailable, error:String(error && error.message ? error.message : error)});
+      }
     });
   }
   async function run(options) {
     const settings = options || {};
     const mainSha256 = await checkMainCrypto();
+    const mainPbkdf2 = await checkMainPbkdf2();
     const secureRandom = checkSecureRandom();
     const webAssembly = checkWasm();
     const bigInt = checkBigInt();
@@ -204,15 +238,22 @@
       workerHashBatchMs:worker.hashBatchMs
     }, settings.isPhone === true);
     const checks = {
-      mainSha256, secureRandom, workerRoundTrip:worker.roundTrip, workerSha256:worker.crypto,
-      workerRandom:worker.random,
-      workerBigInt:worker.bigInt, workerMemory:worker.memory,
+      mainSha256, mainPbkdf2, secureRandom, workerRoundTrip:worker.roundTrip,
+      workerSelfTest:worker.ok, workerSha256:worker.crypto, workerPbkdf2:worker.pbkdf2,
+      workerRandom:worker.random, workerBigInt:worker.bigInt, workerMemory:worker.memory,
       workerHteWasm:worker.hteWasm, hteWasm:hteWasm, bigInt, memory,
       sessionStorage, webAssembly
     };
-    const required = ['mainSha256','secureRandom','workerRoundTrip','workerSha256','workerRandom','workerBigInt','workerMemory','workerHteWasm','hteWasm','bigInt','memory','sessionStorage'];
+    const required = [
+      'mainSha256','mainPbkdf2','secureRandom','workerRoundTrip','workerSelfTest',
+      'workerSha256','workerPbkdf2','workerRandom','workerBigInt','workerMemory',
+      'workerHteWasm','hteWasm','bigInt','memory','sessionStorage'
+    ];
     return {
-      version:1, highTrustEngineVersion:1, proofEngine:'EPoW', ready:required.every(name => checks[name] === true), checks,
+      version:1, highTrustEngineVersion:1, proofEngine:'EPoW',
+      ready:required.every(name => checks[name] === true), checks,
+      workerError:worker.error || null,
+      failedChecks:required.filter(name => checks[name] !== true),
       capacityTier:plan.capacityTier, recommendedWorkers:plan.recommendedWorkers,
       workerHashBatchMs:worker.hashBatchMs
     };

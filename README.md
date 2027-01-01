@@ -69,7 +69,7 @@ The root HTML files preserve the public routes. Stylesheets, images, browser scr
 1. The gate inspects browser-environment signals and selects a challenge profile.
 2. Web Workers search for a valid first-stage SHA-256 candidate.
 3. The main thread independently recomputes the candidate and checks the challenge target.
-4. A follow-on memory, PBKDF2 and modular-arithmetic workload is completed and independently checked.
+4. EPoW runs its memory-mixing, PBKDF2-SHA-512 and Mersenne-521 workload in the proof worker. HTE checks the WASM memory, sub-math and modular operations against independent JavaScript known-answer vectors in both the page and worker; the gate independently verifies the first-stage hash and final proof digest. This is local consistency checking, not server attestation.
 5. The gate generates a fresh eight-character Base32 token and stores it with the 64-character proof in `sessionStorage`.
 6. The browser navigates to `site.html?eg=XXXXXXXX`.
 7. The destination checks the clearance protocol version, proof format, token alphabet and equality between the URL token and stored token.
@@ -146,3 +146,12 @@ For enforced access control, a server-side verifier or trusted reverse proxy is 
 ## License
 
 Released under the [Unlicense](LICENSE).
+
+
+## HTE and EPoW
+
+The High Trust Engine (HTE) checks the browser's required arithmetic paths before proof work starts. It tests SHA-256, PBKDF2-HMAC-SHA-512, secure random generation, BigInt and memory operations, then loads the EPoW WebAssembly module in both the page and a dedicated worker. Known-answer checks compare WASM memory mixing, 32-bit sub-math and Mersenne-521 modular squaring with independent JavaScript results.
+
+Egocentric Proof of Work (EPoW) uses the tested WASM kernel for bounded memory mixing and modular squaring. Browser-native WebCrypto performs SHA-256 and PBKDF2-SHA-512. The worker's performance sample measures hashing separately from module download and self-test setup so a slow first fetch does not masquerade as a slow CPU.
+
+The C source is compiled with `assets/wasm/build.sh`; the build copies the same module into the standalone runtime. CI compiles the module before running known-answer tests and verifies both packaged copies. HTE can confirm local calculations are consistent, but code executing in an untrusted browser cannot prove to a remote server that every instruction was performed. Server-side proof validation is required for enforceable access control.

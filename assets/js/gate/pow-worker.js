@@ -223,6 +223,14 @@ async function runSystemSelfTest(wasmUrl) {
     memory[0] === 0x13579bdf && memory[memory.length - 1] === 0x2468ace0;
   const bigIntOk = typeof BigInt === 'function' &&
     ((BigInt(2) ** BigInt(64)) - BigInt(1)) === BigInt('18446744073709551615');
+  const pbkdf2Key = await crypto.subtle.importKey(
+    'raw', encoder.encode('password'), 'PBKDF2', false, ['deriveBits']
+  );
+  const pbkdf2Result = await crypto.subtle.deriveBits({
+    name:'PBKDF2', salt:encoder.encode('salt'), iterations:1, hash:'SHA-512'
+  }, pbkdf2Key, 512);
+  const pbkdf2KnownAnswer = hex(pbkdf2Result) ===
+    '867f70cf1ade02cff3752599a3a53dc4af34c7a669815ae5d513554e1c8cf252c02d470a285a0501bad999bfe943c08f050235d7d68b1da55e63f73b60a57fce';
 
   const kernel = await loadEpowKernel(wasmUrl);
   const testPointer = ensureEpowMemory(kernel, 64 * 4);
@@ -248,15 +256,16 @@ async function runSystemSelfTest(wasmUrl) {
   for (let step = 0; step < 48; step++) expectedModular = (expectedModular * expectedModular) % mersenneModulus;
   const modularMatches = limbsToBigint(wasmLimbs) === expectedModular;
 
+  const hashStarted = performance.now();
   let sample = new Uint8Array(32);
   for (let index = 0; index < 48; index++) sample = await digest(sample);
-  const hashBatchMs = Math.max(0.1, performance.now() - started);
+  const hashBatchMs = Math.max(0.1, performance.now() - hashStarted);
   const sha256KnownAnswer = known === 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad';
   const hteWasm = memoryMatches && submathMatches && modularMatches;
-  const ok = sha256KnownAnswer && randomOk && memoryOk && bigIntOk && hteWasm;
+  const ok = sha256KnownAnswer && pbkdf2KnownAnswer && randomOk && memoryOk && bigIntOk && hteWasm;
   self.postMessage({
     type: 'self-test', ok: ok, sha256KnownAnswer: sha256KnownAnswer,
-    bigInt: bigIntOk, memory: memoryOk, random: randomOk,
+    pbkdf2:pbkdf2KnownAnswer, bigInt: bigIntOk, memory: memoryOk, random: randomOk,
     hteWasm: hteWasm, hashBatchMs: hashBatchMs
   });
 }

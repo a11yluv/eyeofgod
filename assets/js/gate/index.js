@@ -259,8 +259,8 @@
   let cores = Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 2) - 1));
   const nonce = Array.from(crypto.getRandomValues(new Uint8Array(32)))
     .map(value => value.toString(16).padStart(2, '0')).join('');
-  const workerUrl = new URL('assets/js/gate/pow-worker.js?v=13', location.href);
-  const wasmUrl = new URL('assets/wasm/epow-kernel.wasm?v=1', location.href);
+  const workerUrl = new URL('assets/js/gate/pow-worker.js?v=14', location.href);
+  const wasmUrl = new URL('assets/wasm/epow-kernel.wasm?v=2', location.href);
   let classificationReady = false;
   let currentBrowserSignals = null;
   let activeRun = 0;
@@ -612,11 +612,14 @@
     })
   ]);
   if (!systemCheck.ready) {
-    const failedChecks = Object.keys(systemCheck.checks)
+    const failedChecks = systemCheck.failedChecks || Object.keys(systemCheck.checks)
       .filter(name => name !== 'webAssembly' && systemCheck.checks[name] !== true);
+    const failureDetails = systemCheck.workerError
+      ? failedChecks.concat('worker: ' + systemCheck.workerError)
+      : failedChecks;
     rate.textContent = 'SYSTEM CHECK FAILED';
-    rate.setAttribute('aria-label', 'Browser system check failed: ' + failedChecks.join(', '));
-    rate.title = 'Required browser capabilities failed: ' + failedChecks.join(', ');
+    rate.setAttribute('aria-label', 'Browser system check failed: ' + failureDetails.join(', '));
+    rate.title = 'Required browser calculations failed: ' + failureDetails.join(', ');
     return;
   }
   cores = systemCheck.recommendedWorkers;

@@ -14,6 +14,18 @@
       return toHex(await window.crypto.subtle.digest('SHA-256', new TextEncoder().encode('abc'))) === SHA256_ABC;
     } catch (_) { return false; }
   }
+  async function checkMainPbkdf2() {
+    try {
+      if (!window.crypto || !window.crypto.subtle) return false;
+      const key = await window.crypto.subtle.importKey(
+        'raw', new TextEncoder().encode('password'), 'PBKDF2', false, ['deriveBits']
+      );
+      const result = await window.crypto.subtle.deriveBits({
+        name:'PBKDF2', salt:new TextEncoder().encode('salt'), iterations:1, hash:'SHA-512'
+      }, key, 512);
+      return toHex(result) === '867f70cf1ade02cff3752599a3a53dc4af34c7a669815ae5d513554e1c8cf252c02d470a285a0501bad999bfe943c08f050235d7d68b1da55e63f73b60a57fce';
+    } catch (_) { return false; }
+  }
   function checkSecureRandom() {
     try {
       if (!window.crypto || typeof window.crypto.getRandomValues !== 'function') return false;
@@ -70,13 +82,105 @@
     else if (cores <= 4 || (memoryGiB !== null && memoryGiB <= 4) || hashBatchMs > 100) capacityTier = 'balanced';
     return {capacityTier, recommendedWorkers: Math.max(1, Math.min(4, workers))};
   }
-  async function checkWorker(workerUrl) {
-    const unavailable = {ok:false, roundTrip:false, crypto:false, bigInt:false, memory:false, hashBatchMs:null};
-    if (typeof Worker !== 'function' || !workerUrl) return unavailable;
+  function referenceMixMemory(words, rounds, accesses, initialSeed) {
+    const memory = new Uint32Array(words);
+    let seed = initialSeed >>> 0;
+    for (let index = 0; index < words; index++) {
+      seed = (Math.imul(seed ^ index, 1664525) + 1013904223) >>> 0;
+      memory[index] = seed;
+    }
+    for (let round = 0; round < rounds; round++) {
+      for (let access = 0; access < accesses; access++) {
+        seed = (Math.imul(seed ^ (round + access), 1664525) + 1013904223) >>> 0;
+        const index = seed % words;
+        const next = (index + 104729) % words;
+        memory[index] = (memory[index] ^ memory[next] ^ seed) >>> 0;
+      }
+    }
+    return { memory: memory, seed: seed };
+  }
+
+  function bigintToLimbs(value, target) {
+    let remaining = value;
+    for (let index = 0; index < 17; index++) {
+      target[index] = Number(remaining & 0xffffffffn);
+      remaining >>= 32n;
+    }
+  }
+
+  function limbsToBigint(source) {
+    let value = 0n;
+    for (let index = 16; index >= 0; index--) value = (value << 32n) + BigInt(source[index]);
+    return value;
+  }
+
+  async function verifyWasmKernel(wasmUrl) {
+    try {
+      if (!wasmUrl || typeof WebAssembly !== 'object') return false;
+      const response = await fetch(wasmUrl, { cache: 'force-cache', credentials: 'same-origin' });
+      if (!response.ok) return false;
+      const result = await WebAssembly.instantiate(await response.arrayBuffer(), {});
+      const kernel = result.instance.exports;
+      if (!kernel.memory || typeof kernel.eog_alloc !== 'function' ||
+          typeof kernel.eog_mix_memory !== 'function' ||
+          typeof kernel.eog_submath !== 'function' ||
+          typeof kernel.eog_modular_work !== 'function') return false;
+
+      const reserveBytes = 131072 + 8192;
+      if (kernel.memory.buffer.byteLength < reserveBytes) {
+        kernel.memory.grow(Math.ceil((reserveBytes - kernel.memory.buffer.byteLength) / 65536));
+      }
+      const memoryPointer = kernel.eog_alloc(64 * 4) >>> 0;
+      if (memoryPointer < 131072 || memoryPointer + 64 * 4 > kernel.memory.buffer.byteLength) return false;
+      const wasmSeed = kernel.eog_mix_memory(memoryPointer, 64, 4, 8, 0x12345678) >>> 0;
+      const wasmMemory = new Uint32Array(kernel.memory.buffer, memoryPointer, 64);
+      const reference = referenceMixMemory(64, 4, 8, 0x12345678);
+      const memoryMatches = wasmSeed === reference.seed &&
+        wasmMemory.every((value, index) => value === reference.memory[index]);
+
+      const wasmSubmath = kernel.eog_submath(0x12345678, 10) >>> 0;
+      let expectedSubmath = BigInt(0x12345678);
+      const submathModulus = BigInt('4294967291');
+      for (let step = 0; step < 10; step++) expectedSubmath = (expectedSubmath * expectedSubmath) % submathModulus;
+      const submathMatches = wasmSubmath === Number(expectedSubmath);
+
+      const modularPointer = kernel.eog_alloc(17 * 4) >>> 0;
+      if (!modularPointer || modularPointer + 17 * 4 > kernel.memory.buffer.byteLength) return false;
+      const modularLimbs = new Uint32Array(kernel.memory.buffer, modularPointer, 17);
+      const mersenneModulus = (1n << 521n) - 1n;
+      const initialValue = BigInt('0x123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef') % mersenneModulus;
+      bigintToLimbs(initialValue, modularLimbs);
+      kernel.eog_modular_work(modularPointer, 48);
+      let expectedModular = initialValue;
+      for (let step = 0; step < 48; step++) expectedModular = (expectedModular * expectedModular) % mersenneModulus;
+      const modularMatches = limbsToBigint(modularLimbs) === expectedModular;
+      return memoryMatches && submathMatches && modularMatches;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  window.EOGHighTrustEngine = Object.freeze({
+    version: 1,
+    verifyWasmKernel: verifyWasmKernel
+  });
+
+  async function checkWorker(workerUrl, wasmUrl) {
+    const unavailable = {
+      ok:false, roundTrip:false, crypto:false, pbkdf2:false, random:false,
+      bigInt:false, memory:false, hteWasm:false, hashBatchMs:null,
+      error:'worker-unavailable'
+    };
+    if (typeof Worker !== 'function' || !workerUrl) {
+      return {...unavailable, error:'worker-api-unavailable'};
+    }
     return new Promise(resolve => {
       let worker;
       let settled = false;
-      const timer = window.setTimeout(() => finish(unavailable), 4000);
+      const timer = window.setTimeout(
+        () => finish({...unavailable, error:'worker-self-test-timeout'}),
+        10000
+      );
       function finish(result) {
         if (settled) return;
         settled = true;
@@ -88,28 +192,45 @@
         worker = new Worker(workerUrl);
         worker.onmessage = event => {
           const message = event.data || {};
-          if (message.type === 'error') return finish(unavailable);
+          if (message.type === 'error') {
+            return finish({...unavailable, error:String(message.message || 'worker-self-test-error')});
+          }
           if (message.type !== 'self-test') return;
           finish({
-            ok:message.ok === true, roundTrip:true, crypto:message.sha256KnownAnswer === true,
-            bigInt:message.bigInt === true, memory:message.memory === true,
-            hashBatchMs:Number.isFinite(message.hashBatchMs) ? message.hashBatchMs : null
+            ok:message.ok === true, roundTrip:true,
+            crypto:message.sha256KnownAnswer === true,
+            pbkdf2:message.pbkdf2 === true,
+            random:message.random === true,
+            bigInt:message.bigInt === true,
+            memory:message.memory === true,
+            hteWasm:message.hteWasm === true,
+            hashBatchMs:Number.isFinite(message.hashBatchMs) ? message.hashBatchMs : null,
+            error:null
           });
         };
-        worker.onerror = () => finish(unavailable);
-        worker.postMessage({mode:'self-test'});
-      } catch (_) { finish(unavailable); }
+        worker.onerror = event => finish({
+          ...unavailable,
+          error:String(event && event.message ? event.message : 'worker-runtime-error')
+        });
+        worker.postMessage({mode:'self-test', wasmUrl:wasmUrl});
+      } catch (error) {
+        finish({...unavailable, error:String(error && error.message ? error.message : error)});
+      }
     });
   }
   async function run(options) {
     const settings = options || {};
     const mainSha256 = await checkMainCrypto();
+    const mainPbkdf2 = await checkMainPbkdf2();
     const secureRandom = checkSecureRandom();
     const webAssembly = checkWasm();
     const bigInt = checkBigInt();
     const memory = checkMemory();
     const sessionStorage = checkSessionStorage();
-    const worker = await checkWorker(settings.workerUrl);
+    const [worker, hteWasm] = await Promise.all([
+      checkWorker(settings.workerUrl, settings.wasmUrl),
+      window.EOGHighTrustEngine.verifyWasmKernel(settings.wasmUrl)
+    ]);
     const plan = planWorkload({
       hardwareConcurrency:navigator.hardwareConcurrency,
       deviceMemory:navigator.deviceMemory,
@@ -117,13 +238,22 @@
       workerHashBatchMs:worker.hashBatchMs
     }, settings.isPhone === true);
     const checks = {
-      mainSha256, secureRandom, workerRoundTrip:worker.roundTrip, workerSha256:worker.crypto,
-      workerBigInt:worker.bigInt, workerMemory:worker.memory, bigInt, memory,
+      mainSha256, mainPbkdf2, secureRandom, workerRoundTrip:worker.roundTrip,
+      workerSelfTest:worker.ok, workerSha256:worker.crypto, workerPbkdf2:worker.pbkdf2,
+      workerRandom:worker.random, workerBigInt:worker.bigInt, workerMemory:worker.memory,
+      workerHteWasm:worker.hteWasm, hteWasm:hteWasm, bigInt, memory,
       sessionStorage, webAssembly
     };
-    const required = ['mainSha256','secureRandom','workerRoundTrip','workerSha256','workerBigInt','workerMemory','bigInt','memory','sessionStorage'];
+    const required = [
+      'mainSha256','mainPbkdf2','secureRandom','workerRoundTrip','workerSelfTest',
+      'workerSha256','workerPbkdf2','workerRandom','workerBigInt','workerMemory',
+      'workerHteWasm','hteWasm','bigInt','memory','sessionStorage'
+    ];
     return {
-      version:1, ready:required.every(name => checks[name] === true), checks,
+      version:1, highTrustEngineVersion:1, proofEngine:'EPoW',
+      ready:required.every(name => checks[name] === true), checks,
+      workerError:worker.error || null,
+      failedChecks:required.filter(name => checks[name] !== true),
       capacityTier:plan.capacityTier, recommendedWorkers:plan.recommendedWorkers,
       workerHashBatchMs:worker.hashBatchMs
     };

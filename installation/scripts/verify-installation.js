@@ -9,6 +9,7 @@ const requiredFiles = [
   'assets/images/eye-base.png', 'assets/images/eye-pupil.png',
   'assets/css/index.css', 'assets/css/admin.css',
   'assets/js/gate/index.js', 'assets/js/gate/pow-worker.js',
+  'assets/js/shared/system-check.js',
   'assets/wasm/epow-kernel.c', 'assets/wasm/epow-kernel.wasm',
   'assets/js/site/site.js', 'assets/js/decoys/admin.js',
   'assets/js/decoys/bodies.js', 'assets/js/decoys/decoy-workload.js',

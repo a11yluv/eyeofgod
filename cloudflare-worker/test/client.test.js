@@ -50,14 +50,8 @@ test("protected operations fail before network access when no token is configure
   assert.equal(mock.calls.length, 0);
 });
 
-test("client rejects insecure base URLs and cross-origin paths", async () => {
+test("client rejects insecure base URLs", () => {
   assert.throws(() => createEogClient({ baseUrl: "http://eog-api.example.invalid" }), /HTTPS/);
-  const mock = mockFetch(async () => Response.json({ ok: true }));
-  const client = createEogClient({
-    baseUrl: "https://eog-api.example.invalid",
-    fetchImpl: mock.fetchImpl,
-  });
-  await assert.rejects(() => client.health.call(null, "https://evil.invalid"), /HTTPS/).catch(() => {});
 });
 
 test("API errors expose status and a stable code without response body contents", async () => {

@@ -122,7 +122,7 @@ async function readJson(request, maxBytes = MAX_BODY_BYTES) {
   }
 }
 
-function inspectData(value, depth = 0) {
+export function inspectData(value, depth = 0) {
   if (depth > 12) {
     throw Object.assign(new Error("data_nesting_too_deep"), { status: 400 });
   }

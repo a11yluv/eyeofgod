@@ -55,7 +55,7 @@
   }
 
   const urlToken = new URL(location.href).searchParams.get('eg') || '';
-  const validToken = typeof clearance?.token === 'string' &&
+  const validToken = clearance?.deviceProfileVersion === 1 && typeof clearance?.token === 'string' &&
     /^[A-HJ-NP-Z2-9]{8}$/.test(clearance.token) &&
     urlToken === clearance.token;
 
@@ -77,6 +77,11 @@
       return null;
     }
   })();
+  const deviceProfile = window.eyeOfGodAssessment?.deviceProfile;
+  if (deviceProfile && ['phone', 'non-phone'].includes(deviceProfile.classification)) {
+    document.documentElement.dataset.eogDeviceClass = deviceProfile.classification;
+    document.documentElement.dataset.eogMobileSpoof = String(deviceProfile.mobileSpoofSuspected === true);
+  }
   window.eyeOfGodResetVerification = resetVerification;
   document.documentElement.classList.add('eyeofgod-verified');
 

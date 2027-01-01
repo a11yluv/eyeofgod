@@ -6,7 +6,8 @@
 index.html
   └─ assets/js/gate/index.js
        ├─ browser-signal inspection
-       ├─ challenge-profile selection
+       ├─ shared phone/device classifier (User-Agent + touch + pointer + screen)
+       ├─ challenge-profile selection (including reduced phone workload)
        ├─ assets/js/gate/pow-worker.js
        └─ independent proof verification
             └─ site.html?eg=<8-character Base32 token>
@@ -44,6 +45,7 @@ Root HTML paths provide stable GitHub Pages routes. Supporting files are grouped
 - `assets/images/` contains the layered eye artwork.
 - `assets/css/` contains gate, destination and decoy stylesheets.
 - `assets/js/gate/` contains the verification controller and proof worker.
+- `assets/js/shared/device-profile.js` classifies phone/non-phone browsers and flags inconsistent mobile claims.
 - `assets/js/site/` contains the destination session guard.
 - `assets/js/decoys/` contains honeypot controllers, Viewer Confidence and the shared workload client.
 - `assets/js/workers/` contains the decoy calculation worker.

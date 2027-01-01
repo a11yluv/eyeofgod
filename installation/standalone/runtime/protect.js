@@ -10,7 +10,7 @@
   function hasClearance() {
     try {
       const saved = JSON.parse(sessionStorage.getItem('eyeofgod.clearance.v9') || 'null');
-      return !!saved && saved.version === 9 &&
+      return !!saved && saved.version === 9 && saved.deviceProfileVersion === 1 &&
         typeof saved.proof === 'string' && /^[a-f0-9]{64}$/i.test(saved.proof) &&
         typeof saved.token === 'string' && /^[A-HJ-NP-Z2-9]{8}$/.test(saved.token);
     } catch (_) {
@@ -19,6 +19,14 @@
   }
 
   if (hasClearance()) {
+    try {
+      const assessment = JSON.parse(sessionStorage.getItem('eyeofgod.assessment.v5') || 'null');
+      const deviceProfile = assessment && assessment.deviceProfile;
+      if (deviceProfile && ['phone', 'non-phone'].includes(deviceProfile.classification)) {
+        document.documentElement.dataset.eogDeviceClass = deviceProfile.classification;
+        document.documentElement.dataset.eogMobileSpoof = String(deviceProfile.mobileSpoofSuspected === true);
+      }
+    } catch (_) {}
     document.documentElement.classList.remove('eog-checking');
     return;
   }

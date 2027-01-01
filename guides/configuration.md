@@ -15,6 +15,10 @@ The generated `installation/config.json` describes the default Eye of God instal
 | `decoyWorkload` | Shared worker duration, memory, concurrency and calculation defaults. |
 | `restrictions` | Data-collection, persistence, clearance and workload restrictions. |
 
+## Adaptive device profile
+
+The gate has a lightweight `phone` proof profile in addition to `standard`, `cli` and `shadowrealm`. It is selected only when mobile User-Agent or browser device-hint claims agree with touch support, a coarse pointer and a compact phone-sized screen. A mobile User-Agent by itself is not sufficient. Conflicting signals are marked as a possible mobile spoof and are not given the reduced phone workload. The phone profile uses one worker, a shorter hash chain, a 12-bit target and a smaller memory/CPU stage. This is a client-side heuristic, not device identity or server-side access control.
+
 ## Token format
 
 The session token uses an eight-character Base32 alphabet:

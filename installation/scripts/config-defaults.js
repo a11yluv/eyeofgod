@@ -25,6 +25,11 @@ module.exports = {
     destination: 'site.html',
     worker: 'assets/js/gate/pow-worker.js',
     profiles: {
+      phone: {
+        chainRounds: 20, difficultyBits: 12, tailThreshold: 60000,
+        memoryMiB: 12, memoryMixRounds: 600, accessesPerRound: 256,
+        pbkdf2Iterations: 30000, modularSteps: 30000
+      },
       standard: {
         chainRounds: 40, difficultyBits: 16, tailThreshold: 60000,
         memoryMiB: 80, memoryMixRounds: 2500, accessesPerRound: 1024,

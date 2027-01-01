@@ -12,6 +12,7 @@
     const clearance = JSON.parse(sessionStorage.getItem('eyeofgod.clearance.v9') || 'null');
     const token = new URL(location.href).searchParams.get('eg') || '';
     const valid = !!clearance && clearance.version === Number(config.protocol.clearanceVersion || 9) &&
+      clearance.deviceProfileVersion === 1 &&
       typeof clearance.proof === 'string' && /^[a-f0-9]{64}$/i.test(clearance.proof) &&
       typeof clearance.token === 'string' && /^[A-HJ-NP-Z2-9]{8}$/.test(clearance.token) &&
       token === clearance.token;

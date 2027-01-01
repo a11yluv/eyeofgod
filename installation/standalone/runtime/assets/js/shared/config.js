@@ -11,7 +11,7 @@
       if (config.schemaVersion !== 1 || !config.gate || !config.honeypots || !config.decoyWorkload) {
         throw new Error('config.json does not match the supported EOG schema.');
       }
-      if (!['standard', 'cli', 'shadowrealm'].includes(config.gate.profile)) {
+      if (!['phone', 'standard', 'cli', 'shadowrealm'].includes(config.gate.profile)) {
         throw new Error('config.json has an unsupported gate.profile.');
       }
       const canaries = document.getElementById('crawler-canaries');

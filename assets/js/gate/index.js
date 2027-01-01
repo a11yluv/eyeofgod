@@ -84,7 +84,7 @@
     }
 
     const saved = readJson(CLEARANCE_KEY);
-    if (saved && saved.version === 9 && typeof saved.proof === 'string' &&
+    if (saved && saved.version === 9 && saved.deviceProfileVersion === 1 && typeof saved.proof === 'string' &&
         /^[a-f0-9]{64}$/i.test(saved.proof) && typeof saved.token === 'string' &&
         TOKEN_PATTERN.test(saved.token) && !adminDecoyHit) {
       enterSite(saved.token);
@@ -138,6 +138,7 @@
     const commandLineUA = /curl|wget|httpie|python-requests|scrapy|lynx|w3m|links/i.test(ua);
     const gpu = inspectGpuProfile();
     const adminDecoyHit = window.__eyeOfGodAdminDecoyHit === true;
+    const device = window.EOGDeviceProfile ? window.EOGDeviceProfile.detect() : null;
 
     return {
       webdriver: webdriver,
@@ -145,6 +146,7 @@
       headlessUserAgent: headlessUA,
       commandLineUserAgent: commandLineUA,
       gpu: gpu,
+      device: device,
       adminDecoyHit: adminDecoyHit
     };
   }
@@ -196,6 +198,19 @@
         expectedCandidates: Math.ceil(524288 * (65536 / 2184))
       };
     }
+    if (profile === 'phone') {
+      return {
+        chainRounds: 20,
+        difficultyBits: 12,
+        tailThreshold: 60000,
+        memoryMiB: 12,
+        memoryMixRounds: 600,
+        accessesPerRound: 256,
+        pbkdf2Iterations: 30000,
+        modularSteps: 30000,
+        expectedCandidates: Math.ceil(4096 * (65536 / 60000))
+      };
+    }
     if (profile === 'cli') {
       return {
         chainRounds: 72,
@@ -241,10 +256,10 @@
   let signalFlags = [];
   let workers = [];
   let remainingWorker = null;
-  const cores = Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 2) - 1));
+  let cores = Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 2) - 1));
   const nonce = Array.from(crypto.getRandomValues(new Uint8Array(32)))
     .map(value => value.toString(16).padStart(2, '0')).join('');
-  const workerUrl = new URL('assets/js/gate/pow-worker.js?v=10', location.href);
+  const workerUrl = new URL('assets/js/gate/pow-worker.js?v=11', location.href);
   let classificationReady = false;
   let currentBrowserSignals = null;
   let activeRun = 0;
@@ -271,6 +286,10 @@
     if (challengeProfile === 'shadowrealm') {
       const shadowTail = (bytes[3] << 8) | bytes[4];
       return hasLeadingZeroBits(bytes, 19) && shadowTail < profileSettings.tailThreshold;
+    }
+    if (challengeProfile === 'phone') {
+      const phoneTail = (bytes[2] << 8) | bytes[3];
+      return hasLeadingZeroBits(bytes, 12) && phoneTail < profileSettings.tailThreshold;
     }
     if (challengeProfile === 'cli') return hasLeadingZeroBits(bytes, 19);
     const partialTarget = (bytes[2] << 8) | bytes[3];
@@ -303,6 +322,8 @@
       (challengeProfile === 'cli' ? 70 : 0);
     return {
       version: 5,
+      deviceProfileVersion: 1,
+      deviceProfile: browserSignals.device || null,
       kind: 'client-side-automation-risk-heuristic',
       automationRisk: risk,
       scoreMeaning: 'heuristic score, not a human probability or identity result',
@@ -343,6 +364,7 @@
       token: token,
       profile: challengeProfile,
       proof: result.proof,
+      deviceProfileVersion: 1,
       challenge: nonce,
       stageOneCounter: result.stageOneCounter,
       stageOneHash: result.stageOneHash,
@@ -376,7 +398,7 @@
   }
 
   function upgradeToCli() {
-    if (challengeProfile !== 'standard') return;
+    if (challengeProfile !== 'standard' && challengeProfile !== 'phone') return;
     challengeProfile = 'cli';
     profileSettings = makeProfile('cli');
     if (currentBrowserSignals && !currentBrowserSignals.weakerSignals.includes('synthetic untrusted click events')) {
@@ -589,6 +611,9 @@
     weakerSignals.push('SwiftShader/llvmpipe plus zero outer window size');
   }
   if (inputSignals.syntheticClicks > 0) weakerSignals.push('synthetic untrusted click events');
+  if (browserSignals.device && browserSignals.device.mobileSpoofSuspected) {
+    weakerSignals.push('mobile User-Agent conflicts with touch, pointer, platform or screen signals');
+  }
 
   shadowRealmSignalMatch = strongSignals.length > 0;
   signalFlags = strongSignals.slice();
@@ -596,20 +621,24 @@
     challengeProfile = 'shadowrealm';
   } else if (weakerSignals.length > 0) {
     challengeProfile = 'cli';
+  } else if (browserSignals.device && browserSignals.device.isPhone) {
+    challengeProfile = 'phone';
   } else {
     challengeProfile = 'standard';
   }
   profileSettings = makeProfile(challengeProfile);
+  if (challengeProfile === 'phone') cores = 1;
 
   const finalSignals = {
     strongSignals: strongSignals,
     weakerSignals: weakerSignals,
-    gpu: browserSignals.gpu
+    gpu: browserSignals.gpu,
+    device: browserSignals.device
   };
 
   // If a synthetic click occurs after the page has begun its normal challenge,
   // restart once with the CLI profile. It never escalates a visitor to Shadowrealm.
-  if (inputSignals.syntheticClicks > 0 && challengeProfile === 'standard') {
+  if (inputSignals.syntheticClicks > 0 && (challengeProfile === 'standard' || challengeProfile === 'phone')) {
     challengeProfile = 'cli';
     profileSettings = makeProfile('cli');
   }

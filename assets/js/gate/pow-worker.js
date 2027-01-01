@@ -37,14 +37,21 @@ function meetsChallengeTarget(bytes, profile) {
     const shadowTail = (bytes[3] << 8) | bytes[4];
     return hasLeadingZeroBits(bytes, 19) && shadowTail < 2184;
   }
+  if (profile === 'phone') {
+    const phoneTail = (bytes[2] << 8) | bytes[3];
+    return hasLeadingZeroBits(bytes, 12) && phoneTail < 60000;
+  }
   if (profile === 'cli') return hasLeadingZeroBits(bytes, 19);
   const partialTarget = (bytes[2] << 8) | bytes[3];
   return hasLeadingZeroBits(bytes, 16) && partialTarget < 60000;
 }
 
 async function runProofOfWork(data) {
-  const profile = ['cli', 'shadowrealm'].includes(data.profile) ? data.profile : 'standard';
-  const rounds = profile === 'standard' ? 40 : 72;
+  const profile = ['phone', 'cli', 'shadowrealm'].includes(data.profile) ? data.profile : 'standard';
+  const requestedRounds = Number(data.chainRounds);
+  const rounds = Number.isSafeInteger(requestedRounds) && requestedRounds > 0
+    ? Math.min(128, requestedRounds)
+    : profile === 'phone' ? 20 : profile === 'standard' ? 40 : 72;
   const workers = Math.max(1, Math.floor(data.workers));
   let counter = Math.max(0, Math.floor(data.worker));
   let count = 0;
@@ -70,7 +77,7 @@ async function runProofOfWork(data) {
 }
 
 async function runRemaining(data) {
-  const profile = ['cli', 'shadowrealm'].includes(data.profile) ? data.profile : 'standard';
+  const profile = ['phone', 'cli', 'shadowrealm'].includes(data.profile) ? data.profile : 'standard';
   const stageOneHash = String(data.stageOneHash || '');
   if (!/^[a-f0-9]{64}$/i.test(stageOneHash)) {
     throw new Error('Invalid stage-one digest.');
@@ -88,6 +95,12 @@ async function runRemaining(data) {
     accessesPerRound: 1024,
     pbkdf2Iterations: 240000,
     modularSteps: 300000
+  } : profile === 'phone' ? {
+    memoryMiB: 12,
+    memoryMixRounds: 600,
+    accessesPerRound: 256,
+    pbkdf2Iterations: 30000,
+    modularSteps: 30000
   } : {
     memoryMiB: 80,
     memoryMixRounds: 2500,

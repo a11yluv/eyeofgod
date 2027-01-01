@@ -93,6 +93,43 @@
     {
       area: 'BROWSER',
       tier: 'quick',
+      name: 'Consistent phone signals are recognized',
+      description: 'Uses a simulated phone profile to confirm that mobile User-Agent, touch, coarse-pointer and compact-screen signals agree.',
+      run: () => {
+        const profile = window.EOGDeviceProfile?.classify({
+          userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile/15E148 Safari/604.1',
+          platform: 'iPhone', uaDataMobile: false, maxTouchPoints: 5,
+          coarsePointer: true, finePointer: false, hover: false,
+          screenWidth: 390, screenHeight: 844, devicePixelRatio: 3
+        });
+        return Boolean(profile && profile.isPhone && !profile.mobileSpoofSuspected);
+      }
+    },
+    {
+      area: 'BROWSER',
+      tier: 'quick',
+      name: 'Mobile User-Agent spoof is rejected',
+      description: 'Confirms that a desktop platform claiming to be an iPhone without phone input/display signals cannot receive the phone profile.',
+      run: () => {
+        const profile = window.EOGDeviceProfile?.classify({
+          userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 Safari/604.1',
+          platform: 'Win32', uaDataMobile: false, maxTouchPoints: 0,
+          coarsePointer: false, finePointer: true, hover: true,
+          screenWidth: 1920, screenHeight: 1080, devicePixelRatio: 1
+        });
+        return Boolean(profile && !profile.isPhone && profile.mobileSpoofSuspected);
+      }
+    },
+    {
+      area: 'BROWSER',
+      tier: 'quick',
+      name: 'Gate assessment records the device class',
+      description: 'Checks that the gate recorded its local phone/non-phone decision in the session assessment.',
+      run: () => ['phone', 'non-phone'].includes(window.eyeOfGodAssessment?.deviceProfile?.classification || '')
+    },
+    {
+      area: 'BROWSER',
+      tier: 'quick',
       name: 'TextEncoder supported',
       description: 'Checks that the browser can encode text into bytes for hashing and cryptographic operations.',
       run: () => typeof window.TextEncoder === 'function' && new TextEncoder().encode('EOG').length === 3
@@ -307,13 +344,13 @@
       area: 'INTERFACE',
       tier: 'quick',
       name: 'Diagnostics results table is available',
-      description: 'Checks that the diagnostics table contains all 51 registered tests and the output/result columns.',
+      description: 'Checks that the diagnostics table contains all 54 registered tests and the output/result columns.',
       run: () => {
         const body = document.getElementById('diagnostics-results');
         const table = body?.closest('table');
         return Boolean(body && table && table.querySelector('th:nth-child(5)')?.textContent.trim() === 'OUTPUT' &&
           table.querySelector('th:nth-child(6)')?.textContent.trim() === 'RESULT' &&
-          body.rows.length === 51);
+          body.rows.length === 54);
       }
     },
 
@@ -438,8 +475,8 @@
   ];
 
 
-  if (tests.length !== 51) {
-    throw new Error('Expected 51 diagnostics tests; found ' + tests.length + '.');
+  if (tests.length !== 54) {
+    throw new Error('Expected 54 diagnostics tests; found ' + tests.length + '.');
   }
 
   function readClearance() {

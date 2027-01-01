@@ -11,7 +11,7 @@ const required = [
   'runtime/protect.js', 'runtime/protect.css', 'runtime/admin.html', 'runtime/v2/admin.html',
   'runtime/assets/css/index.css', 'runtime/assets/css/admin.css', 'runtime/assets/css/verified.css',
   'runtime/assets/images/eye-base.png', 'runtime/assets/images/eye-pupil.png',
-  'runtime/assets/js/shared/config.js', 'runtime/assets/js/gate/index.js',
+  'runtime/assets/js/shared/config.js', 'runtime/assets/js/shared/device-profile.js', 'runtime/assets/js/gate/index.js',
   'runtime/assets/js/gate/pow-worker.js', 'runtime/assets/js/site/verified.js',
   'runtime/assets/js/decoys/admin.js', 'runtime/assets/js/decoys/bodies.js',
   'runtime/assets/js/decoys/decoy-workload.js', 'runtime/assets/js/decoys/viewer-confidence.js',
@@ -34,16 +34,19 @@ let config;
 try {
   config = JSON.parse(await readFile(path.join(runtime, 'config.json'), 'utf8'));
   if (config.schemaVersion !== 1) errors.push('runtime/config.json schemaVersion must be 1');
-  if (!['standard','cli','shadowrealm'].includes(config.gate?.profile)) errors.push('gate.profile is invalid');
+  if (!['phone','standard','cli','shadowrealm'].includes(config.gate?.profile)) errors.push('gate.profile is invalid');
   if (!['adaptive','fixed'].includes(config.gate?.profileMode)) errors.push('gate.profileMode is invalid');
   if (config.gate?.successPage !== 'verified.html') errors.push('gate.successPage must be verified.html');
   if ('afterVerification' in (config.gate || {})) errors.push('gate.afterVerification must not point to a replacement website');
-  for (const profile of ['standard','cli','shadowrealm']) {
+  for (const profile of ['phone','standard','cli','shadowrealm']) {
     for (const key of ['chainRounds','difficultyBits','memoryMiB','memoryMixRounds','accessesPerRound','pbkdf2Iterations','modularSteps']) {
       const value = Number(config.gate?.profiles?.[profile]?.[key]);
       if (!Number.isFinite(value) || value <= 0) errors.push('Invalid profile setting: ' + profile + '.' + key);
     }
   }
+  if (Number(config.gate?.profiles?.phone?.chainRounds) !== 20) errors.push('phone.chainRounds must be 20');
+  if (Number(config.gate?.profiles?.phone?.difficultyBits) !== 12) errors.push('phone.difficultyBits must be 12');
+  if (Number(config.gate?.profiles?.phone?.memoryMiB) > 16) errors.push('phone.memoryMiB exceeds 16 MiB');
   if (Number(config.decoyWorkload?.maximumDurationMs) > 30000) errors.push('decoyWorkload duration exceeds 30000 ms');
   if (Number(config.decoyWorkload?.maximumMemoryMiB) > 16) errors.push('decoyWorkload memory exceeds 16 MiB');
   if (Number(config.decoyWorkload?.workersPerPage) > 1) errors.push('decoyWorkload workersPerPage exceeds 1');

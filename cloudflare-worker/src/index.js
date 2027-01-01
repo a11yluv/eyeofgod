@@ -2,14 +2,20 @@ import * as openpgp from "openpgp";
 import { strToU8, zipSync } from "fflate";
 
 const SERVICE = "eye-of-god-api";
-const VERSION = "1.0.3";
+const VERSION = "1.1.0";
 const MAX_BODY_BYTES = 64 * 1024;
 const MAX_ARCHIVE_ROWS = 100;
 const MAX_ARCHIVE_BATCH_BYTES = 256 * 1024;
 const TOKEN_FINGERPRINT_RETENTION_DAYS = 90;
 const CATEGORIES = new Set(["visitors", "crawler", "bots", "errors", "audit"]);
-const FORBIDDEN_LOG_FIELD = /^(?:token|.*token.*|authorization|cookie|set-cookie|password|secret|private.?key|access.?key|secretaccesskey)$/i;
-const SENSITIVE_FIELD = /^(?:email(?:address)?|ip(?:address)?|user(?:id|name)?|fullname|firstname|lastname|displayname|phone(?:number)?|address|useragent|deviceid|session(?:id)?|fingerprint|location|geolocation)$/i;
+const FORBIDDEN_LOG_FIELD = /^(?:.*token.*|eg|clearance|proof|authorization|cookie|setcookie|password|secret|private.?key|access.?key|secretaccesskey|api.?key|client.?secret|csrf)$/i;
+const SENSITIVE_FIELD = /^(?:email(?:address)?|ip(?:address)?|clientip|remoteip|sourceip|remoteaddress|sourceaddress|forwardedfor|user(?:id|name)?|fullname|firstname|lastname|displayname|phone(?:number)?|address|useragent|deviceid|session(?:id)?|fingerprint|location|geolocation|headers|requestheaders|url|requesturl|originalurl|referer|referrer|querystring)$/i;
+const RAW_SECRET_TEXT_PATTERNS = [
+  /(?:[?&]|%3[fF]|%26)(?:eg|clearance(?:_?token)?)(?:=|%3[dD])[A-HJ-KM-NP-Z2-9]{8}(?:[&#]|%26|%23|$)/i,
+  /\\bBearer\\s+[A-Za-z0-9._~+/-]{12,}={0,2}/i,
+  /-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----/i,
+  /\\beyJ[A-Za-z0-9_-]{8,}\\.[A-Za-z0-9_-]{8,}\\.[A-Za-z0-9_-]{8,}\\b/,
+];
 
 function json(body, status = 200, cors = {}) {
   return new Response(JSON.stringify(body, null, 2), {
@@ -137,9 +143,28 @@ async function readJson(request, maxBytes = MAX_BODY_BYTES) {
   }
 }
 
+export function inspectString(value) {
+  const candidates = [value];
+  try {
+    const decoded = decodeURIComponent(value);
+    if (decoded !== value) candidates.push(decoded);
+  } catch (_) {
+    // Malformed percent-encoding is still scanned as-is.
+  }
+  if (candidates.some((candidate) =>
+    RAW_SECRET_TEXT_PATTERNS.some((pattern) => pattern.test(candidate))
+  )) {
+    throw Object.assign(new Error("forbidden_log_value"), { status: 400 });
+  }
+}
+
 export function inspectData(value, depth = 0) {
   if (depth > 12) {
     throw Object.assign(new Error("data_nesting_too_deep"), { status: 400 });
+  }
+  if (typeof value === "string") {
+    inspectString(value);
+    return false;
   }
   if (Array.isArray(value)) {
     let sensitive = false;
@@ -149,10 +174,11 @@ export function inspectData(value, depth = 0) {
   if (value && typeof value === "object") {
     let sensitive = false;
     for (const [key, child] of Object.entries(value)) {
-      if (FORBIDDEN_LOG_FIELD.test(key.replace(/[-_]/g, ""))) {
+      const normalisedKey = key.replace(/[-_]/g, "").toLowerCase();
+      if (FORBIDDEN_LOG_FIELD.test(normalisedKey)) {
         throw Object.assign(new Error("forbidden_log_field"), { status: 400 });
       }
-      if (SENSITIVE_FIELD.test(key.replace(/[-_]/g, ""))) sensitive = true;
+      if (SENSITIVE_FIELD.test(normalisedKey)) sensitive = true;
       sensitive = inspectData(child, depth + 1) || sensitive;
     }
     return sensitive;
@@ -334,13 +360,33 @@ async function signedListObjectsV2(env) {
 
 async function uploadArchive(env, category, encrypted, rows) {
   const files = {};
+  const entries = [];
   for (const row of rows) {
     const extension = encrypted ? "pgp" : "jsonl";
     const content = encrypted ? row.payload : row.payload + "\n";
-    files["records/" + row.id + "." + extension] = strToU8(content);
+    const path = "records/" + row.id + "." + extension;
+    const bytes = strToU8(content);
+    files[path] = bytes;
+    entries.push({
+      path,
+      bytes: bytes.byteLength,
+      sha256: await sha256Hex(bytes),
+    });
   }
 
+  files["manifest.json"] = strToU8(JSON.stringify({
+    schemaVersion: 1,
+    service: SERVICE,
+    category,
+    encrypted,
+    recordCount: rows.length,
+    generatedAt: new Date().toISOString(),
+    recipientFingerprint: encrypted ? env.EOG_PGP_FINGERPRINT : null,
+    entries,
+  }, null, 2) + "\n");
+
   const archiveBytes = zipSync(files, { level: 1 });
+  const archiveSha256 = await sha256Hex(archiveBytes);
   const ids = rows.map((row) => row.id);
   const batchId = (await sha256Hex(ids.join("\n"))).slice(0, 24);
   const createdAt = String(rows[0].created_at);
@@ -357,6 +403,7 @@ async function uploadArchive(env, category, encrypted, rows) {
 
   const put = await signS3(env, "PUT", objectKey, archiveBytes, {
     "Content-Type": "application/zip",
+    "x-amz-meta-sha256": archiveSha256,
   });
   if (!put.ok) {
     await put.body?.cancel();
@@ -369,7 +416,15 @@ async function uploadArchive(env, category, encrypted, rows) {
     await head.body?.cancel();
     throw new Error("archive_verification_failed");
   }
+  const storedLength = Number(head.headers.get("content-length"));
+  const storedSha256 = head.headers.get("x-amz-meta-sha256");
   await head.body?.cancel();
+  if (!Number.isFinite(storedLength) || storedLength !== archiveBytes.byteLength) {
+    throw new Error("archive_verification_size_mismatch");
+  }
+  if (storedSha256 && storedSha256 !== archiveSha256) {
+    throw new Error("archive_verification_checksum_mismatch");
+  }
 
   const placeholders = ids.map(() => "?").join(",");
   await env.EOG_STATE.prepare(
@@ -382,6 +437,8 @@ async function uploadArchive(env, category, encrypted, rows) {
     objectKey,
     recordCount: rows.length,
     bytes: archiveBytes.byteLength,
+    sha256: archiveSha256,
+    checksumVerified: storedSha256 === archiveSha256,
     verified: true,
   };
 }
@@ -407,7 +464,12 @@ async function flushArchiveQueue(env) {
         batchBytes += rowBytes;
       }
       if (!rows.length) continue;
-      results.push(await uploadArchive(env, category, Boolean(encrypted), rows));
+      try {
+        results.push(await uploadArchive(env, category, Boolean(encrypted), rows));
+      } catch (error) {
+        if (error && typeof error === "object") error.partialArchives = results;
+        throw error;
+      }
     }
   }
   return results;
@@ -470,6 +532,9 @@ async function checkTokenReuse(env, token) {
   if (typeof token !== "string" || token.length < 8 || token.length > 512) {
     throw Object.assign(new Error("invalid_token_format"), { status: 400 });
   }
+  if (typeof env.EOG_TOKEN_HMAC_KEY !== "string" || env.EOG_TOKEN_HMAC_KEY.length < 32) {
+    throw Object.assign(new Error("token_hmac_key_not_configured"), { status: 503 });
+  }
   const fingerprint = await hmacHex(env.EOG_TOKEN_HMAC_KEY, token);
   const now = new Date().toISOString();
   const row = await env.EOG_STATE.prepare(
@@ -490,11 +555,42 @@ async function checkTokenReuse(env, token) {
 }
 
 async function getQueueStatus(env) {
-  const query = await env.EOG_STATE.prepare(
-    "SELECT category, encrypted, COUNT(*) AS pending_records " +
-    "FROM archive_queue GROUP BY category, encrypted ORDER BY category, encrypted"
-  ).all();
-  return query.results || [];
+  const [pending, latestRun] = await Promise.all([
+    env.EOG_STATE.prepare(
+      "SELECT category, encrypted, COUNT(*) AS pending_records " +
+      "FROM archive_queue GROUP BY category, encrypted ORDER BY category, encrypted"
+    ).all(),
+    env.EOG_STATE.prepare(
+      "SELECT trigger, outcome, started_at, finished_at, duration_ms, " +
+      "archive_count, record_count, error_code FROM archive_runs " +
+      "ORDER BY finished_at DESC LIMIT 1"
+    ).first(),
+  ]);
+  return {
+    pending: pending.results || [],
+    latestRun: latestRun || null,
+  };
+}
+
+async function recordArchiveRun(env, details) {
+  await env.EOG_STATE.prepare(
+    "INSERT INTO archive_runs (id, trigger, outcome, started_at, finished_at, " +
+    "duration_ms, archive_count, record_count, error_code) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"
+  ).bind(
+    crypto.randomUUID(),
+    details.trigger,
+    details.outcome,
+    details.startedAt,
+    details.finishedAt,
+    details.durationMs,
+    details.archiveCount,
+    details.recordCount,
+    details.errorCode || null,
+  ).run();
+}
+
+function partialArchives(error) {
+  return Array.isArray(error?.partialArchives) ? error.partialArchives : [];
 }
 
 async function handleRequest(request, env) {
@@ -612,15 +708,39 @@ async function handleRequest(request, env) {
     }
 
     if (url.pathname === "/api/v1/archive/flush") {
+      const started = Date.now();
+      const startedAt = new Date(started).toISOString();
+      let archives = [];
       try {
-        const archives = await flushArchiveQueue(env);
+        archives = await flushArchiveQueue(env);
+        await recordArchiveRun(env, {
+          trigger: "manual",
+          outcome: "success",
+          startedAt,
+          finishedAt: new Date().toISOString(),
+          durationMs: Date.now() - started,
+          archiveCount: archives.length,
+          recordCount: archives.reduce((sum, item) => sum + item.recordCount, 0),
+        });
         return json({ ok: true, archives }, 200, cors || {});
       } catch (error) {
+        archives = partialArchives(error);
         console.error(JSON.stringify({
           event: "archive_flush_failed",
           code: error instanceof Error ? error.message : "unknown",
+          archivesCreated: archives.length,
         }));
-        return json({ ok: false, error: "archive_flush_failed" }, 502, cors || {});
+        await recordArchiveRun(env, {
+          trigger: "manual",
+          outcome: "failed",
+          startedAt,
+          finishedAt: new Date().toISOString(),
+          durationMs: Date.now() - started,
+          archiveCount: archives.length,
+          recordCount: archives.reduce((sum, item) => sum + item.recordCount, 0),
+          errorCode: error instanceof Error ? error.message : "unknown",
+        }).catch(() => {});
+        return json({ ok: false, error: "archive_flush_failed", archivesCreated: archives.length }, 502, cors || {});
       }
     }
 
@@ -657,30 +777,68 @@ async function handleRequest(request, env) {
 
 export default {
   async fetch(request, env) {
-    return handleRequest(request, env);
+    try {
+      return await handleRequest(request, env);
+    } catch (error) {
+      const path = new URL(request.url).pathname;
+      console.error(JSON.stringify({
+        event: "unhandled_request_error",
+        method: request.method,
+        path,
+        code: error instanceof Error ? error.message.slice(0, 120) : "unknown",
+      }));
+      return json({ ok: false, error: "internal_error" }, 500);
+    }
   },
 
   async scheduled(controller, env, ctx) {
     ctx.waitUntil((async () => {
+      const started = Date.now();
+      const startedAt = new Date(started).toISOString();
+      let archives = [];
       try {
-        const archives = await flushArchiveQueue(env);
+        archives = await flushArchiveQueue(env);
         const scheduledAt = new Date(controller.scheduledTime);
         if (scheduledAt.getUTCHours() === 3 && scheduledAt.getUTCMinutes() < 15) {
           await env.EOG_STATE.prepare(
             "DELETE FROM token_fingerprints WHERE last_seen_at < datetime('now', '-" +
             TOKEN_FINGERPRINT_RETENTION_DAYS + " days')"
           ).run();
+          await env.EOG_STATE.prepare(
+            "DELETE FROM archive_runs WHERE finished_at < datetime('now', '-30 days')"
+          ).run();
         }
+        await recordArchiveRun(env, {
+          trigger: "scheduled",
+          outcome: "success",
+          startedAt,
+          finishedAt: new Date().toISOString(),
+          durationMs: Date.now() - started,
+          archiveCount: archives.length,
+          recordCount: archives.reduce((sum, item) => sum + item.recordCount, 0),
+        });
         console.log(JSON.stringify({
           event: "archive_flush_complete",
           archivesCreated: archives.length,
           recordsArchived: archives.reduce((sum, item) => sum + item.recordCount, 0),
         }));
       } catch (error) {
+        archives = partialArchives(error);
         console.error(JSON.stringify({
           event: "scheduled_archive_flush_failed",
           code: error instanceof Error ? error.message : "unknown",
+          archivesCreated: archives.length,
         }));
+        await recordArchiveRun(env, {
+          trigger: "scheduled",
+          outcome: "failed",
+          startedAt,
+          finishedAt: new Date().toISOString(),
+          durationMs: Date.now() - started,
+          archiveCount: archives.length,
+          recordCount: archives.reduce((sum, item) => sum + item.recordCount, 0),
+          errorCode: error instanceof Error ? error.message : "unknown",
+        }).catch(() => {});
       }
     })());
   },

@@ -119,7 +119,7 @@ for (const page of ['admin.html', 'v2/admin.html', 'creator/diagnostics.html']) 
   });
 }
 check('Gate permits WebAssembly compilation', () => assert.match(read('installation/standalone/runtime/gate.html'), /wasm-unsafe-eval/i));
-check('Gate does not permit general JavaScript eval', () => assert.doesNotMatch(read('installation/standalone/runtime/gate.html'), /script-src[^>]*unsafe-eval/i));
+check('Gate does not permit general JavaScript eval', () => assert.doesNotMatch(read('installation/standalone/runtime/gate.html'), /script-src[^;]*['"]unsafe-eval['"]/i));
 check('Gate limits workers to same origin', () => assert.match(read('installation/standalone/runtime/gate.html'), /worker-src\s+'self'/i));
 
 const robots = read('robots.txt');

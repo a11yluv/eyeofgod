@@ -25,7 +25,7 @@ After installation, open your **normal existing site URL**. The first visit in a
 
 ## Creator-only diagnostics
 
-The live dashboard is `/eyeofgod/creator/diagnostics.html`. It is installed only when you supply a server-side password file. This prevents the installer from publishing a dashboard and merely hoping that nobody discovers its URL.
+The live dashboard is `/eyeofgod/creator/diagnostics.html` by default. With `--base-path /docs`, it is served at `/docs/eyeofgod/creator/diagnostics.html`. It is installed only when you supply a server-side password file. This prevents the installer from publishing a dashboard and merely hoping that nobody discovers its URL.
 
 Create a password file outside the public document root:
 
@@ -71,7 +71,7 @@ The script must be early in `<head>` so the browser hides the page before it is 
 
 ## Configure
 
-Edit `/eyeofgod/config.json` on the host. The installer preserves your existing config on upgrades. It controls:
+Edit `/eyeofgod/config.json` on the host, or `/docs/eyeofgod/config.json` when installed with `--base-path /docs`. The installer preserves your existing config on upgrades. It controls:
 
 - Adaptive or fixed proof profiles (`phone`, `standard`, `cli`, `shadowrealm`).
 - Northstar and THE BODIES honeypots, route names, images and workloads.
@@ -88,13 +88,19 @@ The default standard profile is the normal non-phone visitor path. The higher pr
 
 Run the install command again to update EOG. The installer preserves your custom `config.json` and does not duplicate page hooks.
 
-To uninstall:
+To uninstall a default root installation:
 
 ```sh
 sudo bash eog-install.sh --site-root /var/www/example.com --uninstall
 ```
 
-This removes the EOG markers from the HTML pages and deletes the managed `/eyeofgod/` runtime. Original page backups remain under `.eog-backups/`; the uninstaller does not overwrite later edits to your pages. Any creator password file you created is left in place.
+When the install used a URL prefix, pass the same prefix again so the installer removes the matching on-disk directory. For example, for an installation made with `--base-path /docs`:
+
+```sh
+sudo bash eog-install.sh --site-root /var/www/example.com --base-path /docs --uninstall
+```
+
+This removes the EOG markers from the HTML pages and deletes the managed `<base-path>/eyeofgod/` runtime. Original page backups remain under `.eog-backups/`; the uninstaller does not overwrite later edits to your pages. Any creator password file you created is left in place.
 
 ## What the installer can and cannot enforce
 

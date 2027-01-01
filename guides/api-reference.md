@@ -48,11 +48,14 @@ The canonical machine-readable contract is [`cloudflare-worker/openapi.yaml`](..
 | `GET /health` | Worker health and version | Public |
 | `GET /api/v1/status` | Non-secret configuration/capabilities | Public |
 | `GET /api/v1/storage/status` | Hugging Face S3 listing probe | Public |
+| `POST /api/v1/storage/verify` | Temporary S3 PUT/HEAD/GET/DELETE integrity check with cleanup | Bearer token |
 | `GET /api/v1/crypto/status` | Validate recipient key and fingerprint | Public |
 | `GET /api/v1/archive/status` | Queue counts and last flush result | Bearer token |
 | `POST /api/v1/archive/ingest` | Queue a single record | Bearer token |
 | `POST /api/v1/archive/flush` | Trigger a flush immediately | Bearer token |
 | `POST /api/v1/tokens/check` | HMAC token reuse check | Bearer token |
+
+Use `await eog.verifyStorage()` from a trusted server component to validate object upload, HEAD metadata, downloaded content SHA-256 and cleanup against the private Hugging Face bucket. It writes a small random, non-sensitive object and deletes it before reporting success. This diagnostic requires the server-side bearer token.
 
 The client deliberately does not retry POST operations automatically. A caller must decide how to handle ambiguous network failures so it does not accidentally duplicate an ingestion event or increment a token reuse counter twice.
 

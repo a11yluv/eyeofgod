@@ -21,7 +21,7 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
 
       - name: Check JavaScript syntax
         shell: bash
@@ -53,3 +53,9 @@ jobs:
 
       - name: Verify standalone installation package
         run: node installation/standalone/tests/verify-package.mjs
+
+      - name: Test standalone installer behavior
+        run: bash installation/standalone/tests/installer-test.sh
+
+      - name: Check whitespace errors
+        run: git diff --check

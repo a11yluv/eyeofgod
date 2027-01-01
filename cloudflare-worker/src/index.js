@@ -2,7 +2,7 @@ import * as openpgp from "openpgp";
 import { strToU8, zipSync } from "fflate";
 
 const SERVICE = "eye-of-god-api";
-const VERSION = "1.0.1";
+const VERSION = "1.0.2";
 const MAX_BODY_BYTES = 64 * 1024;
 const MAX_ARCHIVE_ROWS = 100;
 const MAX_ARCHIVE_BATCH_BYTES = 256 * 1024;
@@ -256,7 +256,9 @@ async function signS3(env, method, objectKey, body, extraHeaders = {}) {
 
   return fetch(url.toString(), {
     method,
-    redirect: "manual",
+    // Hugging Face GetObject responses may redirect to a CDN edge.
+    // Mutating requests stay manual so a redirect cannot silently replay a write.
+    redirect: method === "GET" ? "follow" : "manual",
     headers,
     body: method === "PUT" ? bodyBytes : undefined,
   });
@@ -304,7 +306,9 @@ async function signedListObjectsV2(env) {
 
   return fetch(url.toString(), {
     method: "GET",
-    redirect: "manual",
+    // The Hugging Face namespace gateway may redirect. The previous working
+    // storage probe followed this redirect; keep ListObjectsV2 on that path.
+    redirect: "follow",
     headers: {
       Authorization: authorization,
       "x-amz-content-sha256": payloadHash,

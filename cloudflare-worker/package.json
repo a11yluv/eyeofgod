@@ -17,5 +17,6 @@
   "exports": {
     "./client": "./client/index.js"
   },
-  "types": "./client/index.d.ts"
+  "types": "./client/index.d.ts",
+  "description": "EOG authenticated archive API, OpenPGP encryption, ZIP logs and server-side client"
 }

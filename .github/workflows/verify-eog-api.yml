@@ -43,12 +43,13 @@ jobs:
           }
 
           const health = await get("/health");
-          assert.equal(health.version, "1.0.3");
+          assert.equal(health.version, "1.1.0");
 
           const status = await get("/api/v1/status");
           assert.equal(status.storageConfigured, true);
           assert.equal(status.stateConfigured, true);
           assert.equal(status.pgpConfigured, true);
+          assert.equal(status.tokenFingerprintingConfigured, true);
           assert.equal(status.capabilities.compressedLogArchives, true);
           assert.equal(status.capabilities.pgpSensitiveArchives, true);
           assert.equal(status.capabilities.tokenFingerprintDeduplication, true);
@@ -67,6 +68,26 @@ jobs:
           const storage = await get("/api/v1/storage/status");
           assert.equal(storage.storage, "connected");
           assert.equal(storage.operation, "ListObjectsV2");
+
+          const blockedOrigin = await fetch(base + "/api/v1/status", {
+            headers: { origin: "https://attacker.example", accept: "application/json" },
+            redirect: "error",
+            cache: "no-store"
+          });
+          assert.equal(blockedOrigin.status, 403, "unapproved browser origins must be rejected");
+
+          const allowedPreflight = await fetch(base + "/api/v1/archive/ingest", {
+            method: "OPTIONS",
+            headers: {
+              origin: "https://a11yluv.github.io",
+              "access-control-request-method": "POST",
+              "access-control-request-headers": "content-type,authorization"
+            },
+            redirect: "error",
+            cache: "no-store"
+          });
+          assert.equal(allowedPreflight.status, 204);
+          assert.equal(allowedPreflight.headers.get("access-control-allow-origin"), "https://a11yluv.github.io");
 
           const privateStatus = await fetch(base + "/api/v1/archive/status", {
             headers: { accept: "application/json" },
@@ -87,12 +108,41 @@ jobs:
           });
           assert.equal(unauthenticatedIngest.status, 401, "archive ingestion must require authentication");
 
+          const unauthenticatedFlush = await fetch(base + "/api/v1/archive/flush", {
+            method: "POST",
+            headers: { accept: "application/json", "content-type": "application/json" },
+            body: "{}",
+            redirect: "error",
+            cache: "no-store"
+          });
+          assert.equal(unauthenticatedFlush.status, 401, "manual archive flush must require authentication");
+
+          const unauthenticatedTokenCheck = await fetch(base + "/api/v1/tokens/check", {
+            method: "POST",
+            headers: { accept: "application/json", "content-type": "application/json" },
+            body: JSON.stringify({ token: "ABCDEFGH" }),
+            redirect: "error",
+            cache: "no-store"
+          });
+          assert.equal(unauthenticatedTokenCheck.status, 401, "token check must require authentication");
+
+          const wrongMethod = await fetch(base + "/api/v1/archive/flush", {
+            method: "GET",
+            headers: { accept: "application/json" },
+            redirect: "error",
+            cache: "no-store"
+          });
+          assert.equal(wrongMethod.status, 405, "protected routes must reject unsupported methods");
+
           console.log(JSON.stringify({
             ok: true,
             workerVersion: health.version,
             d1Configured: status.stateConfigured,
             openPgpRecipientValidated: crypto.recipientFingerprint,
             workerHasNoPrivateKey: crypto.privateKeyPresent === false,
+            tokenHmacKeyConfigured: status.tokenFingerprintingConfigured,
             huggingFaceReadAccess: storage.storage,
+            corsOriginPolicy: "passed",
+            privateRoutesRequireAuthentication: "passed",
           }, null, 2));
           NODE

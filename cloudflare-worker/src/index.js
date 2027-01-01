@@ -12,9 +12,9 @@ const FORBIDDEN_LOG_FIELD = /^(?:.*token.*|eg|clearance|proof|authorization|cook
 const SENSITIVE_FIELD = /^(?:email(?:address)?|ip(?:address)?|clientip|remoteip|sourceip|remoteaddress|sourceaddress|forwardedfor|user(?:id|name)?|fullname|firstname|lastname|displayname|phone(?:number)?|address|useragent|deviceid|session(?:id)?|fingerprint|location|geolocation|headers|requestheaders|url|requesturl|originalurl|referer|referrer|querystring)$/i;
 const RAW_SECRET_TEXT_PATTERNS = [
   /(?:[?&]|%3[fF]|%26)(?:eg|clearance(?:_?token)?)(?:=|%3[dD])[A-HJ-NP-Z2-9]{8}(?:[&#]|%26|%23|$)/i,
-  /\\bBearer\\s+[A-Za-z0-9._~+/-]{12,}={0,2}/i,
+  /\bBearer\s+[A-Za-z0-9._~+/-]{12,}={0,2}/i,
   /-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----/i,
-  /\\beyJ[A-Za-z0-9_-]{8,}\\.[A-Za-z0-9_-]{8,}\\.[A-Za-z0-9_-]{8,}\\b/,
+  /\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b/,
 ];
 
 function json(body, status = 200, cors = {}) {

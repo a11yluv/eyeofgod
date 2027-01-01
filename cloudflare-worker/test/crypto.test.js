@@ -99,6 +99,7 @@ test("URL-embedded EOG clearance tokens are rejected, including encoded URLs", (
   for (const value of [
     "https://example.invalid/site.html?eg=ABCDEFGH#top",
     "/site.html?eg=23456789",
+    "/site.html?eg=JLMNPQRS",
     "/site.html?eg%3DABCDEFGH",
     "referer=https%3A%2F%2Fexample.invalid%2F%3Feg%3DABCDEFGH",
   ]) {

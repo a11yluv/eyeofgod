@@ -614,10 +614,13 @@
   if (!systemCheck.ready) {
     const failedChecks = systemCheck.failedChecks || Object.keys(systemCheck.checks)
       .filter(name => name !== 'webAssembly' && systemCheck.checks[name] !== true);
-    const failureDetails = systemCheck.workerError
-      ? failedChecks.concat('worker: ' + systemCheck.workerError)
-      : failedChecks;
-    rate.textContent = 'SYSTEM CHECK FAILED';
+    const failureDetails = failedChecks.slice();
+    if (systemCheck.hteError) failureDetails.push('HTE: ' + systemCheck.hteError);
+    if (systemCheck.workerError) failureDetails.push('worker: ' + systemCheck.workerError);
+    const wasmFailure = /wasm|webassembly/i.test(
+      String(systemCheck.hteError || '') + ' ' + String(systemCheck.workerError || '')
+    );
+    rate.textContent = wasmFailure ? 'WASM CHECK FAILED' : 'SYSTEM CHECK FAILED';
     rate.setAttribute('aria-label', 'Browser system check failed: ' + failureDetails.join(', '));
     rate.title = 'Required browser calculations failed: ' + failureDetails.join(', ');
     return;

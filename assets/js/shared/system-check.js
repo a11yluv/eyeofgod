@@ -115,23 +115,26 @@
   }
 
   async function verifyWasmKernel(wasmUrl) {
+    const fail = error => ({ok:false, error:String(error || 'wasm-check-failed')});
     try {
-      if (!wasmUrl || typeof WebAssembly !== 'object') return false;
+      if (!wasmUrl || typeof WebAssembly !== 'object') return fail('wasm-api-unavailable');
       const response = await fetch(wasmUrl, { cache: 'force-cache', credentials: 'same-origin' });
-      if (!response.ok) return false;
+      if (!response.ok) return fail('wasm-fetch-http-' + response.status);
       const result = await WebAssembly.instantiate(await response.arrayBuffer(), {});
       const kernel = result.instance.exports;
       if (!kernel.memory || typeof kernel.eog_alloc !== 'function' ||
           typeof kernel.eog_mix_memory !== 'function' ||
           typeof kernel.eog_submath !== 'function' ||
-          typeof kernel.eog_modular_work !== 'function') return false;
+          typeof kernel.eog_modular_work !== 'function') return fail('wasm-kernel-exports-missing');
 
       const reserveBytes = 131072 + 8192;
       if (kernel.memory.buffer.byteLength < reserveBytes) {
         kernel.memory.grow(Math.ceil((reserveBytes - kernel.memory.buffer.byteLength) / 65536));
       }
       const memoryPointer = kernel.eog_alloc(64 * 4) >>> 0;
-      if (memoryPointer < 131072 || memoryPointer + 64 * 4 > kernel.memory.buffer.byteLength) return false;
+      if (memoryPointer < 131072 || memoryPointer + 64 * 4 > kernel.memory.buffer.byteLength) {
+        return fail('wasm-memory-allocation-failed');
+      }
       const wasmSeed = kernel.eog_mix_memory(memoryPointer, 64, 4, 8, 0x12345678) >>> 0;
       const wasmMemory = new Uint32Array(kernel.memory.buffer, memoryPointer, 64);
       const reference = referenceMixMemory(64, 4, 8, 0x12345678);
@@ -145,7 +148,9 @@
       const submathMatches = wasmSubmath === Number(expectedSubmath);
 
       const modularPointer = kernel.eog_alloc(17 * 4) >>> 0;
-      if (!modularPointer || modularPointer + 17 * 4 > kernel.memory.buffer.byteLength) return false;
+      if (!modularPointer || modularPointer + 17 * 4 > kernel.memory.buffer.byteLength) {
+        return fail('wasm-modular-allocation-failed');
+      }
       const modularLimbs = new Uint32Array(kernel.memory.buffer, modularPointer, 17);
       const mersenneModulus = (1n << 521n) - 1n;
       const initialValue = BigInt('0x123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef') % mersenneModulus;
@@ -154,9 +159,14 @@
       let expectedModular = initialValue;
       for (let step = 0; step < 48; step++) expectedModular = (expectedModular * expectedModular) % mersenneModulus;
       const modularMatches = limbsToBigint(modularLimbs) === expectedModular;
-      return memoryMatches && submathMatches && modularMatches;
-    } catch (_) {
-      return false;
+      if (!memoryMatches) return fail('wasm-memory-mix-known-answer-mismatch');
+      if (!submathMatches) return fail('wasm-submath-known-answer-mismatch');
+      if (!modularMatches) return fail('wasm-mersenne521-known-answer-mismatch');
+      return {ok:true, error:null};
+    } catch (error) {
+      const name = error && error.name ? error.name : 'Error';
+      const message = error && error.message ? error.message : String(error);
+      return fail(name + ': ' + message);
     }
   }
 
@@ -227,10 +237,15 @@
     const bigInt = checkBigInt();
     const memory = checkMemory();
     const sessionStorage = checkSessionStorage();
-    const [worker, hteWasm] = await Promise.all([
+    const htePromise = window.EOGHighTrustEngine &&
+      typeof window.EOGHighTrustEngine.verifyWasmKernel === 'function'
+      ? window.EOGHighTrustEngine.verifyWasmKernel(settings.wasmUrl)
+      : Promise.resolve({ok:false, error:'hte-module-not-loaded'});
+    const [worker, hteResult] = await Promise.all([
       checkWorker(settings.workerUrl, settings.wasmUrl),
-      window.EOGHighTrustEngine.verifyWasmKernel(settings.wasmUrl)
+      htePromise
     ]);
+    const hteWasm = hteResult.ok === true;
     const plan = planWorkload({
       hardwareConcurrency:navigator.hardwareConcurrency,
       deviceMemory:navigator.deviceMemory,
@@ -253,6 +268,7 @@
       version:1, highTrustEngineVersion:1, proofEngine:'EPoW',
       ready:required.every(name => checks[name] === true), checks,
       workerError:worker.error || null,
+      hteError:hteResult.error || null,
       failedChecks:required.filter(name => checks[name] !== true),
       capacityTier:plan.capacityTier, recommendedWorkers:plan.recommendedWorkers,
       workerHashBatchMs:worker.hashBatchMs

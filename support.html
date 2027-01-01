@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" class="eyeofgod-verified">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -7,53 +7,78 @@
   <meta name="referrer" content="no-referrer">
   <meta name="theme-color" content="#ffffff">
   <meta name="description" content="Voluntary GRAM support for the Eye of God project.">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; object-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; worker-src 'self'; connect-src 'self'; form-action 'self'; frame-src 'none'; upgrade-insecure-requests">
-  <title>Support Eye of God</title>
-  <link rel="stylesheet" href="assets/css/support.css?v=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; object-src 'none'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; style-src-attr 'none'; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; worker-src 'self'; connect-src 'self'; form-action 'self'; frame-src 'none'; upgrade-insecure-requests">
+  <title>Eye of God — Support</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/css/site.css?v=11">
+  <link rel="stylesheet" href="assets/css/support.css?v=2">
   <script defer src="assets/js/site/support.js?v=1"></script>
 </head>
-<body class="support-body">
-  <main class="support-page">
-    <a class="support-back-link" href="index.html">← Return to Eye of God</a>
+<body>
+  <main id="site-content">
+    <div class="page-shell">
+      <header class="site-header">
+        <a class="brand" href="site.html#top" aria-label="Eye of God home">
+          <span class="brand-mark eye-mark" data-pupil-range="2" role="img" aria-label="Eye of God eye mark">
+            <img src="assets/images/eye-base.png" alt="" width="43" height="43" draggable="false">
+            <img class="eye-pupil" src="assets/images/eye-pupil.png" alt="" width="43" height="43" draggable="false">
+          </span>
+          <span>
+            <span class="brand-name">EYE OF GOD</span>
+            <span class="brand-description">An experimental browser gate</span>
+          </span>
+        </a>
+        <a class="support-banner-link" href="support.html" aria-label="Want to support Eye of God with GRAM?">
+          <img src="assets/images/support-banner-gram.png" alt="Want to support me? Liked my project? Click here!" loading="lazy" decoding="async">
+        </a>
+        <nav class="site-nav" aria-label="Main navigation">
+          <a href="site.html#about">About</a>
+          <a href="site.html#how-it-works">How it works</a>
+          <a href="site.html#limits">Limitations</a>
+        </nav>
+      </header>
 
-    <header class="support-intro">
-      <p class="support-eyebrow">A little support goes a long way</p>
-      <h1>Support Eye of God</h1>
-      <p>Liked the project? Contributions are entirely optional and go directly to the receiving wallet below.</p>
-    </header>
-
-    <section class="support-wallet-card" aria-labelledby="gram-title">
-      <p class="support-asset-label">DONATION ASSET</p>
-      <h2 id="gram-title">Send GRAM</h2>
-      <p class="support-wallet-description">Send the GRAM token using the TON network to this wallet address.</p>
-
-      <dl class="support-network-details">
+      <section class="intro" id="top" aria-labelledby="support-title">
         <div>
-          <dt>Asset</dt>
-          <dd>GRAM</dd>
+          <p class="eyebrow">A little support goes a long way</p>
+          <h1 id="support-title">Want to support Eye of God?</h1>
+          <p class="intro-copy">Liked the project? Contributions are entirely optional and go directly to the receiving wallet below.</p>
         </div>
-        <div>
-          <dt>Network</dt>
-          <dd>TON</dd>
+        <div class="intro-mark eye-mark" data-pupil-range="9" role="img" aria-label="The Eye of God mark">
+          <img src="assets/images/eye-base.png" alt="" width="176" height="176" draggable="false">
+          <img class="eye-pupil" src="assets/images/eye-pupil.png" alt="" width="176" height="176" draggable="false">
         </div>
-      </dl>
+      </section>
 
-      <label class="support-address-label" for="gram-wallet-address">Receiving address</label>
-      <div class="support-address-row">
-        <code id="gram-wallet-address">UQDAwwDICDVjc4IaV8bgvKztgNPy2SbEbxjsM2KmIl4zN9FQ</code>
-        <button id="copy-gram-address" type="button" disabled>Copy address</button>
-      </div>
-      <p class="support-copy-status" id="copy-status" role="status" aria-live="polite">You can select the address and copy it manually.</p>
+      <section class="section" id="gram" aria-labelledby="gram-title">
+        <div class="section-heading">
+          <p class="section-label">01 / GRAM</p>
+          <div>
+            <h2 id="gram-title">Send GRAM via TON.</h2>
+            <p class="section-lead">Use the GRAM asset on the TON network. This is a direct wallet transfer; Eye of God does not connect to or control your wallet.</p>
+            <p class="support-network-note"><strong>Asset:</strong> GRAM <span aria-hidden="true">·</span> <strong>Network:</strong> TON</p>
+            <p class="support-address-label" id="support-address-label">Receiving address</p>
+            <div class="support-address-row">
+              <code id="gram-wallet-address" aria-labelledby="support-address-label">UQDAwwDICDVjc4IaV8bgvKztgNPy2SbEbxjsM2KmIl4zN9FQ</code>
+              <button id="copy-gram-address" type="button" disabled>Copy address</button>
+            </div>
+            <p class="support-copy-status" id="copy-status" role="status" aria-live="polite">You can select the address and copy it manually.</p>
+          </div>
+        </div>
+      </section>
 
-      <p class="support-warning"><strong>Important:</strong> Send GRAM on the TON network only. Do not send Toncoin (TON) or other assets to this address.</p>
-    </section>
+      <section class="closing" aria-label="Donation safety note">
+        <p>Send GRAM on the TON network only. Do not send native Toncoin (TON) or other assets to this address. Always double-check the asset, network and receiving address in your wallet before confirming.</p>
+        <p class="closing-note">Never share your recovery phrase or private keys.</p>
+      </section>
 
-    <p class="support-privacy-note">This is a direct wallet transfer, not an in-site payment. Eye of God never needs your recovery phrase or private keys. Check the asset, network and address in your wallet before confirming a transfer.</p>
-
-    <footer class="support-footer">
-      <span>Eye of God</span>
-      <span>Thank you for taking a look. ♡</span>
-    </footer>
+      <footer class="site-footer">
+        <p>Eye of God · Experimental browser verification</p>
+        <p><a href="site.html">Back to the project</a></p>
+      </footer>
+    </div>
   </main>
 </body>
 </html>

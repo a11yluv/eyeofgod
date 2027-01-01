@@ -1,0 +1,118 @@
+name: Build EOG Worker
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "cloudflare-worker/**"
+      - ".github/workflows/build-eog-worker.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Test and bundle EOG API
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: cloudflare-worker/package.json
+
+      - name: Install pinned dependencies
+        working-directory: cloudflare-worker
+        run: npm install --no-audit --no-fund
+
+      - name: Test encryption and archive formats
+        working-directory: cloudflare-worker
+        run: npm test
+
+      - name: Build Worker bundle
+        working-directory: cloudflare-worker
+        run: npm run build
+
+      - name: Publish checksummed bundle parts to the deployment branch
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require("node:fs");
+            const path = require("node:path");
+            const bundle = fs.readFileSync("cloudflare-worker/dist/worker.js", "utf8");
+            const manifest = JSON.parse(fs.readFileSync("cloudflare-worker/dist/manifest.json", "utf8"));
+            const chunkSize = 40000;
+            const parts = [];
+            for (let offset = 0, index = 0; offset < bundle.length; offset += chunkSize, index++) {
+              parts.push({
+                path: `parts/worker-${String(index).padStart(4, "0")}.txt`,
+                content: bundle.slice(offset, offset + chunkSize)
+              });
+            }
+            const manifestContent = JSON.stringify({
+              ...manifest,
+              parts: parts.map(part => part.path),
+              sourceCommit: context.sha
+            }, null, 2) + "\n";
+            const entries = [];
+            for (const part of parts) {
+              const blob = await github.rest.git.createBlob({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                content: part.content,
+                encoding: "utf-8"
+              });
+              entries.push({ path: part.path, mode: "100644", type: "blob", sha: blob.data.sha });
+            }
+            const manifestBlob = await github.rest.git.createBlob({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              content: manifestContent,
+              encoding: "utf-8"
+            });
+            entries.push({ path: "manifest.json", mode: "100644", type: "blob", sha: manifestBlob.data.sha });
+
+            const tree = await github.rest.git.createTree({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              tree: entries
+            });
+            const commit = await github.rest.git.createCommit({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              message: `Build EOG Worker bundle from ${context.sha.slice(0, 12)}`,
+              tree: tree.data.sha,
+              parents: [context.sha]
+            });
+
+            const branch = "eog-worker-build";
+            try {
+              await github.rest.git.getRef({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                ref: `heads/${branch}`
+              });
+              await github.rest.git.updateRef({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                ref: `heads/${branch}`,
+                sha: commit.data.sha,
+                force: true
+              });
+            } catch (error) {
+              if (error.status !== 404) throw error;
+              await github.rest.git.createRef({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                ref: `refs/heads/${branch}`,
+                sha: commit.data.sha
+              });
+            }
+
+            core.notice(`Published ${parts.length} bundle parts (${manifest.bytes} bytes, SHA-256 ${manifest.sha256}) to ${branch}`);

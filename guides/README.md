@@ -8,6 +8,6 @@ The project documentation is organised by implementation area.
 | [Installation](installation.md) | GitHub Pages deployment and installation-library commands. |
 | [Configuration](configuration.md) | Configuration schema, defaults and runtime separation. |
 | [Honeypot stages](honeypots.md) | Administration, The Bodies, Viewer Confidence and bounded workload details. |
-| [Security and privacy](security-and-privacy.md) | Threat boundaries, data handling and production deployment considerations. |
+| [Security and privacy](security-and-privacy.md) | Threat boundaries, data handling and production deployment considerations. |\n| [Storage architecture](storage-architecture.md) | PGP recipient-key encryption, ZIP archive lifecycle, token fingerprints and D1 live state. |
 
 The repository-level [README](../README.md) provides the project overview and quick reference.

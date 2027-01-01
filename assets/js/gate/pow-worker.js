@@ -76,6 +76,90 @@ async function runProofOfWork(data) {
   }
 }
 
+async function loadEpowKernel(url) {
+  if (!url || typeof WebAssembly !== 'object') throw new Error('EPoW WebAssembly is unavailable.');
+  const response = await fetch(url, { cache: 'force-cache', credentials: 'same-origin' });
+  if (!response.ok) throw new Error('Could not load EPoW kernel (' + response.status + ').');
+  const bytes = await response.arrayBuffer();
+  const result = await WebAssembly.instantiate(bytes, {});
+  const kernel = result.instance.exports;
+  if (!kernel.memory || typeof kernel.eog_alloc !== 'function' ||
+      typeof kernel.eog_mix_memory !== 'function' || typeof kernel.eog_submath !== 'function') {
+    throw new Error('EPoW kernel exports are incomplete.');
+  }
+  return kernel;
+}
+
+function ensureEpowMemory(kernel, byteLength) {
+  const requiredBytes = byteLength + 8192;
+  const currentBytes = kernel.memory.buffer.byteLength;
+  if (currentBytes < requiredBytes) {
+    const pages = Math.ceil((requiredBytes - currentBytes) / 65536);
+    kernel.memory.grow(pages);
+  }
+  const pointer = kernel.eog_alloc(byteLength) >>> 0;
+  if (!pointer || pointer + byteLength > kernel.memory.buffer.byteLength) {
+    throw new Error('EPoW could not allocate its bounded working memory.');
+  }
+  return pointer;
+}
+
+function referenceMixMemory(words, rounds, accesses, initialSeed) {
+  const memory = new Uint32Array(words);
+  let seed = initialSeed >>> 0;
+  for (let index = 0; index < words; index++) {
+    seed = (Math.imul(seed ^ index, 1664525) + 1013904223) >>> 0;
+    memory[index] = seed;
+  }
+  for (let round = 0; round < rounds; round++) {
+    for (let access = 0; access < accesses; access++) {
+      seed = (Math.imul(seed ^ (round + access), 1664525) + 1013904223) >>> 0;
+      const index = seed % words;
+      const next = (index + 104729) % words;
+      memory[index] = (memory[index] ^ memory[next] ^ seed) >>> 0;
+    }
+  }
+  return { memory, seed };
+}
+
+async function runSystemSelfTest(wasmUrl) {
+  const started = performance.now();
+  const known = hex(await digest(encoder.encode('abc')));
+  const random = new Uint8Array(32);
+  crypto.getRandomValues(random);
+  const randomOk = random.some(value => value !== 0);
+  const memory = new Uint32Array(64 * 1024);
+  memory[0] = 0x13579bdf;
+  memory[memory.length - 1] = 0x2468ace0;
+  const memoryOk = memory.byteLength === 262144 &&
+    memory[0] === 0x13579bdf && memory[memory.length - 1] === 0x2468ace0;
+  const bigIntOk = typeof BigInt === 'function' &&
+    ((BigInt(2) ** BigInt(64)) - BigInt(1)) === BigInt('18446744073709551615');
+  const kernel = await loadEpowKernel(wasmUrl);
+  const ptr = ensureEpowMemory(kernel, 64 * 4);
+  const wasmSeed = kernel.eog_mix_memory(ptr, 64, 4, 8, 0x12345678) >>> 0;
+  const wasmMemory = new Uint32Array(kernel.memory.buffer, ptr, 64);
+  const reference = referenceMixMemory(64, 4, 8, 0x12345678);
+  const memoryMatches = wasmSeed === reference.seed &&
+    wasmMemory.every((value, index) => value === reference.memory[index]);
+  const wasmSubmath = kernel.eog_submath(0x12345678, 10) >>> 0;
+  let expectedSubmath = BigInt(0x12345678);
+  const modulus = BigInt('4294967291');
+  for (let step = 0; step < 10; step++) expectedSubmath = (expectedSubmath * expectedSubmath) % modulus;
+  const submathMatches = wasmSubmath === Number(expectedSubmath);
+  let sample = new Uint8Array(32);
+  for (let index = 0; index < 48; index++) sample = await digest(sample);
+  const hashBatchMs = Math.max(0.1, performance.now() - started);
+  const sha256KnownAnswer = known === 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad';
+  const hteWasm = memoryMatches && submathMatches;
+  const ok = sha256KnownAnswer && randomOk && memoryOk && bigIntOk && hteWasm;
+  self.postMessage({
+    type: 'self-test', ok: ok, sha256KnownAnswer: sha256KnownAnswer,
+    bigInt: bigIntOk, memory: memoryOk, random: randomOk,
+    hteWasm: hteWasm, hashBatchMs: hashBatchMs
+  });
+}
+
 async function runRemaining(data) {
   const profile = ['phone', 'cli', 'shadowrealm'].includes(data.profile) ? data.profile : 'standard';
   const stageOneHash = String(data.stageOneHash || '');
@@ -109,43 +193,17 @@ async function runRemaining(data) {
     modularSteps: 180000
   };
 
-  let memoryMiB = settings.memoryMiB;
-  let memory;
-  try {
-    memory = new Uint32Array((memoryMiB * 1024 * 1024) / 4);
-  } catch (_) {
-    memory = new Uint32Array((64 * 1024 * 1024) / 4);
-    memoryMiB = 64;
-  }
-
-  let seed = parseInt(stageOneHash.slice(0, 8), 16) >>> 0;
-  for (let index = 0; index < memory.length; index++) {
-    seed = (Math.imul(seed ^ index, 1664525) + 1013904223) >>> 0;
-    memory[index] = seed;
-    if ((index & 0x3fffff) === 0) {
-      self.postMessage({
-        type: 'progress',
-        progress: (index / memory.length) * .12
-      });
-    }
-  }
-
-  for (let round = 0; round < settings.memoryMixRounds; round++) {
-    for (let access = 0; access < settings.accessesPerRound; access++) {
-      seed = (Math.imul(seed ^ (round + access), 1664525) + 1013904223) >>> 0;
-      const index = seed % memory.length;
-      const next = (index + 104729) % memory.length;
-      memory[index] = (memory[index] ^ memory[next] ^ seed) >>> 0;
-    }
-    if ((round & 63) === 0) {
-      self.postMessage({
-        type: 'progress',
-        progress: .12 + (round / settings.memoryMixRounds) * .32
-      });
-    }
-  }
-
-  const memoryHash = await crypto.subtle.digest('SHA-256', memory);
+  const memoryMiB = settings.memoryMiB;
+  const memoryBytes = memoryMiB * 1024 * 1024;
+  const words = memoryBytes / 4;
+  const kernel = await loadEpowKernel(data.wasmUrl);
+  const pointer = ensureEpowMemory(kernel, memoryBytes);
+  const seed = parseInt(stageOneHash.slice(0, 8), 16) >>> 0;
+  self.postMessage({ type: 'progress', progress: .12 });
+  kernel.eog_mix_memory(pointer, words, settings.memoryMixRounds, settings.accessesPerRound, seed);
+  const memoryView = new Uint8Array(kernel.memory.buffer, pointer, memoryBytes);
+  self.postMessage({ type: 'progress', progress: .44 });
+  const memoryHash = await crypto.subtle.digest('SHA-256', memoryView);
   const key = await crypto.subtle.importKey('raw', memoryHash, 'PBKDF2', false, ['deriveBits']);
   const derived = await crypto.subtle.deriveBits({
     name: 'PBKDF2',
@@ -187,11 +245,13 @@ async function runRemaining(data) {
     stageOneHash: stageOneHash,
     stageTwoHash: stageTwoHash,
     finalValueHex: finalValueHex,
-    memoryMiB: memoryMiB
+    memoryMiB: memoryMiB,
+    proofEngine: 'EPoW',
+    highTrustEngineVersion: 1
   });
 }
 
-async function runSystemSelfTest() {
+async function runSystemSelfTest(wasmUrl) {
   const started = performance.now();
   const known = hex(await digest(encoder.encode('abc')));
   const random = new Uint8Array(32);
@@ -219,7 +279,7 @@ self.onmessage = async event => {
   try {
     const data = event.data || {};
     if (data.mode === 'self-test') {
-      await runSystemSelfTest();
+      await runSystemSelfTest(data.wasmUrl);
     } else if (data.mode === 'pow') {
       await runProofOfWork(data);
     } else if (data.mode === 'remaining') {

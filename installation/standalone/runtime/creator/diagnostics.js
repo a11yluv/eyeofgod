@@ -48,7 +48,7 @@
     if (config.schemaVersion !== 1 || !config.gate || !config.honeypots || !config.decoyWorkload) throw new Error('Unsupported or incomplete config schema');
     return 'config.json loaded; schema version ' + config.schemaVersion + '.';
   });
-  add('Gate entry page', 'Check the installed verification page is reachable.', async () => 'HTTP ' + (await request('index.html')).status);
+  add('Gate entry page', 'Check the installed verification page is reachable.', async () => 'HTTP ' + (await request('gate.html')).status);
   add('Session-check page', 'Check the clearance validation page is reachable.', async () => 'HTTP ' + (await request('verified.html')).status);
   add('Gate runtime script', 'Check the browser assessment and proof orchestration script.', async () => 'HTTP ' + (await request('assets/js/gate/index.js')).status);
   add('Proof worker runtime', 'Start the actual proof worker using a no-work self-test message.', async () => workerHandshake(config?.gate?.worker || 'assets/js/gate/pow-worker.js'));
@@ -88,12 +88,12 @@
     return 'Creator diagnostics route is active.';
   });
   add('Gate content security policy', 'Check the gate declares a restrictive same-origin worker policy.', async () => {
-    const html = await (await request('index.html')).text();
+    const html = await (await request('gate.html')).text();
     if (!/Content-Security-Policy/i.test(html) || !/worker-src\s+'self'/i.test(html)) throw new Error('Expected gate Content-Security-Policy was not found');
     return 'Gate CSP meta policy is present.';
   });
   add('Creator tools are not linked publicly', 'Check the gate does not advertise the creator-only diagnostics path.', async () => {
-    const html = await (await request('index.html')).text();
+    const html = await (await request('gate.html')).text();
     if (/creator\/diagnostics/i.test(html)) throw new Error('Creator dashboard appears in public gate source');
     return 'Public gate does not link to creator diagnostics.';
   });

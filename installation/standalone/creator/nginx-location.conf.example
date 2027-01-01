@@ -1,8 +1,0 @@
-# Copy into the relevant server{} block and update the password-file path.
-# Create with: htpasswd -c /etc/nginx/eog-creator.htpasswd yourusername
-location ^~ /creator/ {
-    auth_basic "Eye of God creator diagnostics";
-    auth_basic_user_file /etc/nginx/eog-creator.htpasswd;
-    autoindex off;
-    try_files $uri =404;
-}

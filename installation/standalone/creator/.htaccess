@@ -1,8 +1,0 @@
-# Apache example. Keep this password file OUTSIDE the public document root.
-# Create with: htpasswd -c /etc/eyeofgod/creator.htpasswd yourusername
-# Update AuthUserFile to the exact absolute path of that file.
-AuthType Basic
-AuthName "Eye of God creator diagnostics"
-AuthUserFile /etc/eyeofgod/creator.htpasswd
-Require valid-user
-Options -Indexes

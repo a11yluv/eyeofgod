@@ -17,7 +17,6 @@
     "profileMode": "adaptive",
     "profile": "standard",
     "successPage": "verified.html",
-    "afterVerification": "site.html",
     "worker": "assets/js/gate/pow-worker.js",
     "salt": "eyeofgod-standalone-v1",
     "profiles": {

@@ -6,7 +6,7 @@ The project is intentionally small and dependency-free at runtime: a minimal mon
 
 ## Standalone install package
 
-For a complete copy-and-upload deployment bundle with its own `config.json`, gate, proof worker, eye assets, session guard, sample destination, Northstar and THE BODIES honeypots, bounded decoy workload, creator diagnostics and tests, see [`installation/standalone/`](installation/standalone/README.md). Upload that folder's contents to your own HTTPS site and follow its quick-start guide. The creator diagnostics require real web-server authentication (Apache or Nginx); GitHub Pages cannot make them private.
+For the installer that adds EOG in front of an existing site, see [`installation/standalone/`](installation/standalone/README.md). It downloads the runtime, patches existing static HTML pages with reversible hooks, preserves their URLs/content, backs up changes, and supports uninstall. It also includes the gate, honeypots, eye assets, config, creator diagnostics and installer tests. The creator dashboard is published only with a server-side password file.
 
 ## Get it running
 

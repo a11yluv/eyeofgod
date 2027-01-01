@@ -4,50 +4,71 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const runtime = path.join(root, 'runtime');
 const required = [
-  'index.html', 'verified.html', 'site.html', 'protected-content.html', 'config.json', 'robots.txt',
-  'admin.html', 'v2/admin.html', 'assets/css/index.css', 'assets/css/site.css', 'assets/css/admin.css',
-  'assets/css/verified.css', 'assets/images/eye-base.png', 'assets/images/eye-pupil.png',
-  'assets/js/shared/config.js', 'assets/js/gate/index.js', 'assets/js/gate/pow-worker.js', 'assets/js/site/site.js', 'assets/js/site/verified.js',
-  'assets/js/decoys/admin.js', 'assets/js/decoys/bodies.js', 'assets/js/decoys/decoy-workload.js',
-  'assets/js/decoys/viewer-confidence.js', 'assets/js/workers/decoy-worker.js',
-  'creator/diagnostics.html', 'creator/diagnostics.js', 'creator/diagnostics.css',
-  'creator/.htaccess', 'creator/nginx-location.conf.example'
+  'README.md', 'install.sh', 'tests/installer-test.sh',
+  'runtime/config.json', 'runtime/gate.html', 'runtime/verified.html',
+  'runtime/protect.js', 'runtime/protect.css', 'runtime/admin.html', 'runtime/v2/admin.html',
+  'runtime/assets/css/index.css', 'runtime/assets/css/admin.css', 'runtime/assets/css/verified.css',
+  'runtime/assets/images/eye-base.png', 'runtime/assets/images/eye-pupil.png',
+  'runtime/assets/js/shared/config.js', 'runtime/assets/js/gate/index.js',
+  'runtime/assets/js/gate/pow-worker.js', 'runtime/assets/js/site/verified.js',
+  'runtime/assets/js/decoys/admin.js', 'runtime/assets/js/decoys/bodies.js',
+  'runtime/assets/js/decoys/decoy-workload.js', 'runtime/assets/js/decoys/viewer-confidence.js',
+  'runtime/assets/js/workers/decoy-worker.js',
+  'runtime/creator/diagnostics.html', 'runtime/creator/diagnostics.js',
+  'runtime/creator/diagnostics.css', 'runtime/creator/.htaccess.example',
+  'runtime/creator/nginx-location.conf.example'
 ];
 const errors = [];
 for (const file of required) {
-  try { const info = await stat(path.join(root, file)); if (!info.isFile() || info.size === 0) errors.push('Missing or empty: ' + file); }
-  catch { errors.push('Missing: ' + file); }
+  try {
+    const info = await stat(path.join(root, file));
+    if (!info.isFile() || info.size === 0) errors.push('Missing or empty: ' + file);
+  } catch {
+    errors.push('Missing: ' + file);
+  }
 }
+
 let config;
 try {
-  config = JSON.parse(await readFile(path.join(root, 'config.json'), 'utf8'));
-  if (config.schemaVersion !== 1) errors.push('config.json schemaVersion must be 1');
+  config = JSON.parse(await readFile(path.join(runtime, 'config.json'), 'utf8'));
+  if (config.schemaVersion !== 1) errors.push('runtime/config.json schemaVersion must be 1');
   if (!['standard','cli','shadowrealm'].includes(config.gate?.profile)) errors.push('gate.profile is invalid');
   if (!['adaptive','fixed'].includes(config.gate?.profileMode)) errors.push('gate.profileMode is invalid');
-  for (const profile of ['standard','cli','shadowrealm']) for (const key of ['chainRounds','difficultyBits','memoryMiB','memoryMixRounds','accessesPerRound','pbkdf2Iterations','modularSteps']) {
-    if (!Number.isFinite(Number(config.gate?.profiles?.[profile]?.[key])) || Number(config.gate.profiles[profile][key]) <= 0) errors.push('Invalid profile setting: ' + profile + '.' + key);
+  if (config.gate?.successPage !== 'verified.html') errors.push('gate.successPage must be verified.html');
+  if ('afterVerification' in (config.gate || {})) errors.push('gate.afterVerification must not point to a replacement website');
+  for (const profile of ['standard','cli','shadowrealm']) {
+    for (const key of ['chainRounds','difficultyBits','memoryMiB','memoryMixRounds','accessesPerRound','pbkdf2Iterations','modularSteps']) {
+      const value = Number(config.gate?.profiles?.[profile]?.[key]);
+      if (!Number.isFinite(value) || value <= 0) errors.push('Invalid profile setting: ' + profile + '.' + key);
+    }
   }
   if (Number(config.decoyWorkload?.maximumDurationMs) > 30000) errors.push('decoyWorkload duration exceeds 30000 ms');
   if (Number(config.decoyWorkload?.maximumMemoryMiB) > 16) errors.push('decoyWorkload memory exceeds 16 MiB');
   if (Number(config.decoyWorkload?.workersPerPage) > 1) errors.push('decoyWorkload workersPerPage exceeds 1');
-} catch (error) { errors.push('config.json: ' + error.message); }
+} catch (error) {
+  errors.push('runtime/config.json: ' + error.message);
+}
 
-const htmlFiles = ['index.html','verified.html','site.html','protected-content.html','admin.html','v2/admin.html','creator/diagnostics.html'];
+const htmlFiles = ['gate.html','verified.html','admin.html','v2/admin.html','creator/diagnostics.html'];
 for (const file of htmlFiles) {
   try {
-    const html = await readFile(path.join(root, file), 'utf8');
+    const html = await readFile(path.join(runtime, file), 'utf8');
     const refs = [...html.matchAll(/(?:src|href)="([^"]+)"/g)].map(match => match[1]);
     for (const ref of refs) {
       if (/^(?:[a-z]+:|#|\/\/|data:)/i.test(ref)) continue;
       const clean = ref.split(/[?#]/)[0];
       if (!clean || clean.startsWith('mailto:')) continue;
-      const resolved = path.resolve(path.dirname(path.join(root, file)), decodeURIComponent(clean));
-      if (resolved !== root && !resolved.startsWith(root + path.sep)) continue;
+      const resolved = path.resolve(path.dirname(path.join(runtime, file)), decodeURIComponent(clean));
+      if (resolved !== runtime && !resolved.startsWith(runtime + path.sep)) continue;
       try { await stat(resolved); } catch { errors.push(file + ' references missing file: ' + ref); }
     }
-  } catch (error) { errors.push(file + ': ' + error.message); }
+  } catch (error) {
+    errors.push('runtime/' + file + ': ' + error.message);
+  }
 }
+
 const jsFiles = [];
 async function walk(dir) {
   for (const item of await readdir(dir, { withFileTypes:true })) {
@@ -56,13 +77,29 @@ async function walk(dir) {
     else if (/\.(?:js|mjs)$/.test(item.name)) jsFiles.push(full);
   }
 }
-await walk(root);
+await walk(runtime);
 for (const file of jsFiles) {
   const result = spawnSync(process.execPath, ['--check', file], { encoding:'utf8' });
   if (result.status !== 0) errors.push(path.relative(root, file) + ': ' + (result.stderr || result.stdout).trim());
 }
+
+for (const [label, args] of [
+  ['install.sh syntax', ['-n', path.join(root, 'install.sh')]],
+  ['installer-test.sh syntax', ['-n', path.join(root, 'tests/installer-test.sh')]]
+]) {
+  const result = spawnSync('bash', args, { encoding:'utf8' });
+  if (result.status !== 0) errors.push(label + ': ' + (result.stderr || result.stdout).trim());
+}
+if (!errors.length) {
+  const result = spawnSync('bash', [path.join(root, 'tests/installer-test.sh')], { encoding:'utf8', timeout:30000 });
+  if (result.status !== 0) errors.push('installer integration test: ' + (result.stderr || result.stdout).trim());
+  else console.log((result.stdout || '').trim());
+}
+
 if (errors.length) {
-  console.error('Standalone package verification failed:');
+  console.error('Standalone installer package verification failed:');
   for (const error of errors) console.error(' - ' + error);
   process.exitCode = 1;
-} else console.log('Standalone package verified: ' + required.length + ' required files, config, local HTML references, and ' + jsFiles.length + ' JavaScript files passed.');
+} else {
+  console.log('Standalone installer verified: ' + required.length + ' required files, config, local HTML references, ' + jsFiles.length + ' JavaScript files, shell syntax, and install/upgrade/uninstall test passed.');
+}

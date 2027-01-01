@@ -1,0 +1,8 @@
+# Example only. The installer creates the active .htaccess after you provide a
+# password file with --creator-auth-file. Keep that password file outside the
+# public document root.
+AuthType Basic
+AuthName "Eye of God creator diagnostics"
+AuthUserFile /absolute/path/outside/document-root/creator.htpasswd
+Require valid-user
+Options -Indexes

@@ -1,6 +1,6 @@
 # Eye of God installation library
 
-> **Complete standalone website package:** see [`standalone/README.md`](standalone/README.md) for a self-contained upload-ready site with its own runtime configuration, gate, honeypots, assets, creator diagnostics and tests. This library remains available for custom integrations.
+> **Existing-site installer:** see [`standalone/README.md`](standalone/README.md) for the shell installer that downloads EOG and puts the gate in front of an existing site's HTML pages without replacing the site's own destination page. This library remains available for custom integrations.
 
 The installation library contains **18 JavaScript utilities** with no third-party package dependencies. It combines Node.js configuration and validation tools with browser and Web Worker integration modules.
 

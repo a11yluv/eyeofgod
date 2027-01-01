@@ -1,0 +1,8 @@
+# Copy this location block into the site's Nginx server{} block.
+# The installer replaces both placeholders before writing nginx-location.conf.
+location ^~ __EOG_CREATOR_PREFIX__ {
+    auth_basic "Eye of God creator diagnostics";
+    auth_basic_user_file __EOG_AUTH_FILE__;
+    autoindex off;
+    try_files $uri =404;
+}

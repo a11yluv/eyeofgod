@@ -28,7 +28,7 @@ test("server-side client sends the bearer token only to protected routes", async
 });
 
 test("public health request does not send an API token", async () => {
-  const mock = mockFetch(async () => Response.json({ ok: true, version: "1.1.0" }));
+  const mock = mockFetch(async () => Response.json({ ok: true, version: "1.2.0" }));
   const client = createEogClient({
     baseUrl: "https://eog-api.example.invalid",
     token: "x".repeat(48),

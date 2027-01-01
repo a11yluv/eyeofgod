@@ -68,7 +68,7 @@ jobs:
       - name: Audit dependency tree
         if: steps.lockfile.outputs.generated != 'true'
         working-directory: cloudflare-worker
-        run: npm audit --audit-level=high
+        run: npm audit --audit-level=moderate
 
       - name: Check Worker and client syntax
         if: steps.lockfile.outputs.generated != 'true'

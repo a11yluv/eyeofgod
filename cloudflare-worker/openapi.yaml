@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Eye of God Archive API
-  version: 1.1.0
+  version: 1.2.0
   description: Authenticated server-side ingestion, PGP-encrypted user-data archives, compressed log archives and token-fingerprint checks.
 servers:
   - url: https://eog-api.eyeofgods.workers.dev

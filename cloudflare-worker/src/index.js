@@ -2,7 +2,7 @@ import * as openpgp from "openpgp";
 import { strToU8, zipSync } from "fflate";
 
 const SERVICE = "eye-of-god-api";
-const VERSION = "1.1.0";
+const VERSION = "1.2.0";
 const MAX_BODY_BYTES = 64 * 1024;
 const MAX_ARCHIVE_ROWS = 100;
 const MAX_ARCHIVE_BATCH_BYTES = 256 * 1024;

@@ -44,7 +44,7 @@ jobs:
           }
 
           const health = await get("/health");
-          assert.equal(health.version, "1.1.0");
+          assert.equal(health.version, "1.2.0");
 
           const status = await get("/api/v1/status");
           assert.equal(status.storageConfigured, true);
@@ -54,6 +54,7 @@ jobs:
           assert.equal(status.capabilities.compressedLogArchives, true);
           assert.equal(status.capabilities.pgpSensitiveArchives, true);
           assert.equal(status.capabilities.tokenFingerprintDeduplication, true);
+          assert.equal(status.capabilities.storageRoundTripVerification, true);
           assert.equal(status.capabilities.configurationArchiving, false);
           assert.equal(status.capabilities.rawTokenArchiving, false);
 
@@ -96,6 +97,15 @@ jobs:
             cache: "no-store"
           });
           assert.equal(privateStatus.status, 401, "archive queue must require authentication");
+
+          const unauthenticatedStorageVerify = await fetch(base + "/api/v1/storage/verify", {
+            method: "POST",
+            headers: { accept: "application/json", "content-type": "application/json" },
+            body: "{}",
+            redirect: "error",
+            cache: "no-store"
+          });
+          assert.equal(unauthenticatedStorageVerify.status, 401, "storage verification must require authentication");
 
           const unauthenticatedIngest = await fetch(base + "/api/v1/archive/ingest", {
             method: "POST",
@@ -143,6 +153,7 @@ jobs:
             workerHasNoPrivateKey: crypto.privateKeyPresent === false,
             tokenHmacKeyConfigured: status.tokenFingerprintingConfigured,
             huggingFaceReadAccess: storage.storage,
+            storageWriteReadDeleteProbe: "available and authentication-gated",
             corsOriginPolicy: "passed",
             privateRoutesRequireAuthentication: "passed",
           }, null, 2));

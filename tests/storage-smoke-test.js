@@ -17,7 +17,7 @@
   }
 
   statusNode.textContent = 'Running the storage test…';
-  resultNode.textContent = 'The page is asking the EOG API to create, read and remove the fixed test object.';
+  resultNode.textContent = 'The page is asking the EOG API to create, read and keep the fixed test object in the bucket.';
 
   fetch(API_URL, {
     method: 'POST',
@@ -42,9 +42,9 @@
       result.ok === true &&
       result.object === 'hi' &&
       result.contentVerified === true &&
-      result.created === true &&
-      result.deleted === true &&
-      result.confirmedAbsent === true;
+      (result.created === true || result.alreadyExisted === true) &&
+      result.retained === true &&
+      result.confirmedPresent === true;
 
     if (!passed) {
       statusNode.textContent = 'The storage test failed. See the response below.';
@@ -52,7 +52,9 @@
       return;
     }
 
-    statusNode.textContent = 'Success: the file was created, read back, and deleted.';
+    statusNode.textContent = result.created
+      ? 'Success: hi was created, read back, and left in your bucket.'
+      : 'Success: hi already existed with the correct contents and was left in your bucket.';
     document.documentElement.dataset.testResult = 'passed';
   }).catch(error => {
     statusNode.textContent = 'The storage test could not complete.';

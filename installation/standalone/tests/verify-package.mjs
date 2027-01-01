@@ -12,7 +12,7 @@ const required = [
   'runtime/assets/css/index.css', 'runtime/assets/css/admin.css', 'runtime/assets/css/verified.css',
   'runtime/assets/images/eye-base.png', 'runtime/assets/images/eye-pupil.png',
   'runtime/assets/js/shared/config.js', 'runtime/assets/js/shared/device-profile.js', 'runtime/assets/js/gate/index.js',
-  'runtime/assets/js/gate/pow-worker.js', 'runtime/assets/js/site/verified.js',
+  'runtime/assets/js/gate/pow-worker.js', 'runtime/assets/wasm/epow-kernel.wasm', 'runtime/assets/js/site/verified.js',
   'runtime/assets/js/decoys/admin.js', 'runtime/assets/js/decoys/bodies.js',
   'runtime/assets/js/decoys/decoy-workload.js', 'runtime/assets/js/decoys/viewer-confidence.js',
   'runtime/assets/js/workers/decoy-worker.js',

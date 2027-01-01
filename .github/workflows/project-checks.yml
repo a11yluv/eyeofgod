@@ -36,6 +36,9 @@ jobs:
       - name: Run installation-library self-tests
         run: node installation/scripts/self-test.js
 
+      - name: Verify HTE and EPoW WebAssembly kernels
+        run: node installation/scripts/epow-self-test.js
+
       - name: Verify required project files
         run: node installation/scripts/verify-installation.js .
 

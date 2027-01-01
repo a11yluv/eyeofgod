@@ -99,3 +99,7 @@ This package is a browser-side gate. On a static host, the original HTML respons
 For genuinely private content or enforced access control, validate clearance on the server/reverse proxy before serving protected pages and assets. Don't treat a client-side session value as an authorization credential.
 
 The normal site page is not moved or replaced. EOG sits in front of it.
+
+## HTE and EPoW runtime
+
+The standalone runtime includes `assets/wasm/epow-kernel.wasm`. HTE (High Trust Engine) checks the module's memory-mixing and Mersenne-521 modular arithmetic against JavaScript known-answer calculations in both the page and proof worker. EPoW (Egocentric Proof of Work) uses WebAssembly for the full memory-mixing and modular-squaring stages, with WebCrypto retained for SHA-256 and PBKDF2. The installer carries the same WASM binary as the hosted gate. These checks confirm local calculation consistency; they do not attest that an untrusted visitor executed every instruction or replace server-side proof validation.

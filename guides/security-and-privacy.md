@@ -27,3 +27,7 @@ The `robots.txt` file asks compliant crawlers to avoid the destination, honeypot
 ## Production access control
 
 Protection of private content requires a server-side verifier or trusted reverse proxy. The server must independently validate proof submissions, apply rate limits, keep secrets off the client, issue signed expiring HttpOnly credentials and prevent direct access to the origin where possible.
+
+## HTE and EPoW
+
+The High Trust Engine (HTE) runs known-answer checks in both the page and a dedicated proof worker. It compares selected memory-mixing and 521-bit modular-squaring results from the WebAssembly kernel against independent JavaScript calculations. Egocentric Proof of Work (EPoW) uses the WASM kernel for the full memory-mixing and modular-squaring workload while retaining browser-native WebCrypto for SHA-256 and PBKDF2. The module is locally hosted and included in the standalone runtime. These checks are integrity and compatibility tests, not remote attestation: a visitor controls their browser and can modify or bypass client-side code. Production access control still requires an independent server-side proof verifier.

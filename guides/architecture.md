@@ -6,6 +6,8 @@
 index.html
   └─ assets/js/gate/index.js
        ├─ browser-signal inspection
+       ├─ HTE (High Trust Engine) browser + worker sub-math checks
+       ├─ EPoW (Egocentric Proof of Work) WebAssembly math kernel
        ├─ shared phone/device classifier (User-Agent + touch + pointer + screen)
        ├─ challenge-profile selection (including reduced phone workload)
        ├─ assets/js/gate/pow-worker.js
@@ -46,6 +48,8 @@ Root HTML paths provide stable GitHub Pages routes. Supporting files are grouped
 - `assets/css/` contains gate, destination and decoy stylesheets.
 - `assets/js/gate/` contains the verification controller and proof worker.
 - `assets/js/shared/device-profile.js` classifies phone/non-phone browsers and flags inconsistent mobile claims.
+- `assets/js/shared/system-check.js` coordinates HTE checks and the bounded worker governor.
+- `assets/wasm/epow-kernel.c` builds the EPoW module. WASM accelerates the deterministic memory-mixing and 521-bit modular-squaring stages; HTE compares selected outputs with JavaScript known-answer implementations before proof work begins.
 - `assets/js/site/` contains the destination session guard.
 - `assets/js/decoys/` contains honeypot controllers, Viewer Confidence and the shared workload client.
 - `assets/js/workers/` contains the decoy calculation worker.

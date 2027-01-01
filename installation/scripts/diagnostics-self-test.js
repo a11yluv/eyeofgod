@@ -288,6 +288,9 @@ check('Windows setup invokes a single shared installer', () => assert.equal((set
 check('Windows setup supports help forwarding', () => assert.match(setupBat, /%\\*/));
 check('Windows setup gives an interactive path prompt', () => assert.match(setupBat, /Existing website document root/));
 check('Windows setup gives an interactive URL prefix prompt', () => assert.match(setupBat, /Public URL prefix/));
+check('Windows prompt reads the site root outside parenthesized blocks', () => assert.match(setupBat, /if not "%~1"=="" goto :run_args/));
+check('Windows setup uses a delayed-expansion-safe interactive path', () => assert.doesNotMatch(setupBat, /if "%~1"=="" \(/));
+check('Windows setup has a clear missing-site-root route', () => assert.match(setupBat, /:missing_site_root/));
 check('Standalone README explains Git Bash requirement', () => assert.match(read('installation/standalone/README.md'), /Git Bash is required/));
 check('Creator README explains the CSV and console UI', () => assert.match(read('installation/standalone/runtime/creator/README.md'), /CSV/));
 check('Root README lists the Windows launcher', () => assert.match(read('README.md'), /setup\.bat/));

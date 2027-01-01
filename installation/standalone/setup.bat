@@ -22,20 +22,22 @@ if not exist "%SCRIPT_DIR%install.sh" (
   exit /b 2
 )
 
-if "%~1"=="" (
-  echo.
-  echo Eye of God standalone installer
-  echo.
-  set /p "SITE_ROOT=Existing website document root (for example C:\inetpub\wwwroot): "
-  if not defined SITE_ROOT (
-    echo ERROR: A site root is required.
-    exit /b 2
-  )
-  set /p "BASE_PATH=Public URL prefix (press Enter for /): "
-  if not defined BASE_PATH set "BASE_PATH=/"
-  "%BASH_EXE%" "%SCRIPT_DIR%install.sh" --site-root "%SITE_ROOT%" --base-path "%BASE_PATH%"
-  exit /b %ERRORLEVEL%
-)
+if not "%~1"=="" goto :run_args
 
+echo.
+echo Eye of God standalone installer
+echo.
+set /p "SITE_ROOT=Existing website document root (for example C:\inetpub\wwwroot): "
+if not defined SITE_ROOT goto :missing_site_root
+set /p "BASE_PATH=Public URL prefix (press Enter for /): "
+if not defined BASE_PATH set "BASE_PATH=/"
+"%BASH_EXE%" "%SCRIPT_DIR%install.sh" --site-root "%SITE_ROOT%" --base-path "%BASE_PATH%"
+exit /b %ERRORLEVEL%
+
+:missing_site_root
+echo ERROR: A site root is required.
+exit /b 2
+
+:run_args
 "%BASH_EXE%" "%SCRIPT_DIR%install.sh" %*
 exit /b %ERRORLEVEL%

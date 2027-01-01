@@ -62,3 +62,14 @@ jobs:
 
       - name: Check whitespace errors
         run: git diff --check
+
+  windows-standalone-setup:
+    name: Verify Windows standalone setup launcher
+    runs-on: windows-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Run the Windows setup help path
+        shell: cmd
+        run: installation\\standalone\\setup.bat --help

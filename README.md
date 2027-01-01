@@ -61,6 +61,11 @@ To publish with GitHub Pages, open **Settings → Pages**, choose **Deploy from 
 ├── installation/
 │   ├── config.json
 │   └── scripts/
+├── cloudflare-worker/
+│   ├── client/
+│   ├── migrations/
+│   ├── src/
+│   └── test/
 ├── guides/
 └── tests/
 ```

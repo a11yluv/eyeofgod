@@ -40,3 +40,45 @@ test("ZIP archive round-trips JSONL content", () => {
   assert.equal(strFromU8(files["records/test.jsonl"]), value);
   assert.ok(archive.byteLength > 0);
 });
+
+import { inspectData } from "../src/index.js";
+
+test("sensitive data aliases are classified for PGP encryption", () => {
+  for (const record of [
+    { emailAddress: "person@example.invalid" },
+    { phoneNumber: "+10000000000" },
+    { ipAddress: "192.0.2.1" },
+    { userAgent: "Example Browser" },
+    { displayName: "Example User" },
+    { nested: { firstName: "Example", lastName: "Person" } },
+  ]) {
+    assert.equal(inspectData(record), true);
+  }
+});
+
+test("ordinary crawler and bot telemetry can remain unencrypted", () => {
+  assert.equal(inspectData({
+    crawler: "ExampleCrawler",
+    path: "/robots.txt",
+    status: 200,
+    durationMs: 12
+  }), false);
+});
+
+test("raw token and credential fields are rejected from archives", () => {
+  for (const record of [
+    { token: "raw-token" },
+    { accessToken: "raw-token" },
+    { authorization: "Bearer secret" },
+    { cookie: "session=secret" },
+    { privateKey: "never-store" },
+  ]) {
+    assert.throws(() => inspectData(record), /forbidden_log_field/);
+  }
+});
+
+test("excessively nested log payloads are rejected", () => {
+  let value = {};
+  for (let index = 0; index < 14; index++) value = { nested: value };
+  assert.throws(() => inspectData(value), /data_nesting_too_deep/);
+});

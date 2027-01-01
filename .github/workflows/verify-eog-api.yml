@@ -1,0 +1,79 @@
+name: Verify EOG API
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/verify-eog-api.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  live-api:
+    name: Verify deployed EOG API
+    runs-on: ubuntu-latest
+    steps:
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Check live API, PGP recipient and Hugging Face storage
+        shell: bash
+        run: |
+          node --input-type=module <<'NODE'
+          import assert from "node:assert/strict";
+
+          const base = "https://eog-api.eyeofgods.workers.dev";
+
+          async function get(path) {
+            const response = await fetch(base + path, {
+              headers: { accept: "application/json" },
+              redirect: "error",
+              cache: "no-store"
+            });
+            const body = await response.json();
+            if (!response.ok || body.ok !== true) {
+              throw new Error(path + " failed: HTTP " + response.status + " " + JSON.stringify(body));
+            }
+            return body;
+          }
+
+          const health = await get("/health");
+          assert.equal(health.version, "1.0.2");
+
+          const status = await get("/api/v1/status");
+          assert.equal(status.storageConfigured, true);
+          assert.equal(status.stateConfigured, true);
+          assert.equal(status.pgpConfigured, true);
+          assert.equal(status.capabilities.compressedLogArchives, true);
+          assert.equal(status.capabilities.pgpSensitiveArchives, true);
+          assert.equal(status.capabilities.tokenFingerprintDeduplication, true);
+          assert.equal(status.capabilities.configurationArchiving, false);
+          assert.equal(status.capabilities.rawTokenArchiving, false);
+
+          const crypto = await get("/api/v1/crypto/status");
+          assert.equal(crypto.encryption, "OpenPGP");
+          assert.equal(crypto.mode, "public-key-encryption");
+          assert.equal(crypto.privateKeyPresent, false);
+          assert.equal(
+            crypto.recipientFingerprint,
+            "53164FE8C906C485A590FEC9FC639A010DBB2BE6"
+          );
+
+          const storage = await get("/api/v1/storage/status");
+          assert.equal(storage.storage, "connected");
+          assert.equal(storage.operation, "ListObjectsV2");
+
+          console.log(JSON.stringify({
+            ok: true,
+            workerVersion: health.version,
+            d1Configured: status.stateConfigured,
+            openPgpRecipientValidated: crypto.recipientFingerprint,
+            workerHasNoPrivateKey: crypto.privateKeyPresent === false,
+            huggingFaceReadAccess: storage.storage,
+          }, null, 2));
+          NODE

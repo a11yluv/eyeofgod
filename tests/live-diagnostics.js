@@ -475,6 +475,10 @@
   ];
 
 
+  const siteCsp = Array.from(document.querySelectorAll('meta[http-equiv]')).find(meta =>
+    (meta.getAttribute('http-equiv') || '').toLowerCase() === 'content-security-policy'
+  )?.getAttribute('content') || '';
+
   const additionalDiagnostics = [
     // SEO and metadata integrity.
     ['SITE METADATA', 'UTF-8 character encoding is declared', () => /utf-8/i.test(document.querySelector('meta[charset]')?.getAttribute('charset') || '')],
@@ -545,17 +549,17 @@
     ['PERFORMANCE', 'No embedded media players are loaded on the introduction page', () => document.querySelectorAll('video,audio,iframe').length === 0],
 
     // Security controls and safe markup.
-    ['SECURITY CONTROLS', 'CSP default-src is same-origin', () => /(?:^|;)\s*default-src\s+'self'(?:\s|;|$)/i.test(cspMeta?.content || '')],
-    ['SECURITY CONTROLS', 'CSP base-uri is none', () => /(?:^|;)\s*base-uri\s+'none'(?:\s|;|$)/i.test(cspMeta?.content || '')],
-    ['SECURITY CONTROLS', 'CSP object-src is none', () => /(?:^|;)\s*object-src\s+'none'(?:\s|;|$)/i.test(cspMeta?.content || '')],
-    ['SECURITY CONTROLS', 'CSP script-src is same-origin', () => /(?:^|;)\s*script-src\s+'self'(?:\s|;|$)/i.test(cspMeta?.content || '')],
-    ['SECURITY CONTROLS', 'CSP script-src excludes unsafe-eval', () => !/script-src[^;]*['"]unsafe-eval['"]/i.test(cspMeta?.content || '')],
-    ['SECURITY CONTROLS', 'CSP script-src excludes unsafe-inline', () => !/script-src[^;]*['"]unsafe-inline['"]/i.test(cspMeta?.content || '')],
-    ['SECURITY CONTROLS', 'CSP style-src-attr is none', () => /(?:^|;)\s*style-src-attr\s+'none'(?:\s|;|$)/i.test(cspMeta?.content || '')],
-    ['SECURITY CONTROLS', 'CSP worker-src is same-origin', () => /(?:^|;)\s*worker-src\s+'self'(?:\s|;|$)/i.test(cspMeta?.content || '')],
-    ['SECURITY CONTROLS', 'CSP connect-src is same-origin', () => /(?:^|;)\s*connect-src\s+'self'(?:\s|;|$)/i.test(cspMeta?.content || '')],
-    ['SECURITY CONTROLS', 'CSP form-action is same-origin', () => /(?:^|;)\s*form-action\s+'self'(?:\s|;|$)/i.test(cspMeta?.content || '')],
-    ['SECURITY CONTROLS', 'CSP frame-src is none', () => /(?:^|;)\s*frame-src\s+'none'(?:\s|;|$)/i.test(cspMeta?.content || '')],
+    ['SECURITY CONTROLS', 'CSP default-src is same-origin', () => /(?:^|;)\s*default-src\s+'self'(?:\s|;|$)/i.test(siteCsp)],
+    ['SECURITY CONTROLS', 'CSP base-uri is none', () => /(?:^|;)\s*base-uri\s+'none'(?:\s|;|$)/i.test(siteCsp)],
+    ['SECURITY CONTROLS', 'CSP object-src is none', () => /(?:^|;)\s*object-src\s+'none'(?:\s|;|$)/i.test(siteCsp)],
+    ['SECURITY CONTROLS', 'CSP script-src is same-origin', () => /(?:^|;)\s*script-src\s+'self'(?:\s|;|$)/i.test(siteCsp)],
+    ['SECURITY CONTROLS', 'CSP script-src excludes unsafe-eval', () => !/script-src[^;]*['"]unsafe-eval['"]/i.test(siteCsp)],
+    ['SECURITY CONTROLS', 'CSP script-src excludes unsafe-inline', () => !/script-src[^;]*['"]unsafe-inline['"]/i.test(siteCsp)],
+    ['SECURITY CONTROLS', 'CSP style-src-attr is none', () => /(?:^|;)\s*style-src-attr\s+'none'(?:\s|;|$)/i.test(siteCsp)],
+    ['SECURITY CONTROLS', 'CSP worker-src is same-origin', () => /(?:^|;)\s*worker-src\s+'self'(?:\s|;|$)/i.test(siteCsp)],
+    ['SECURITY CONTROLS', 'CSP connect-src is same-origin', () => /(?:^|;)\s*connect-src\s+'self'(?:\s|;|$)/i.test(siteCsp)],
+    ['SECURITY CONTROLS', 'CSP form-action is same-origin', () => /(?:^|;)\s*form-action\s+'self'(?:\s|;|$)/i.test(siteCsp)],
+    ['SECURITY CONTROLS', 'CSP frame-src is none', () => /(?:^|;)\s*frame-src\s+'none'(?:\s|;|$)/i.test(siteCsp)],
     ['SECURITY CONTROLS', 'No inline event-handler attributes are present', () => !Array.from(document.querySelectorAll('*')).some(node => Array.from(node.attributes).some(attribute => /^on[a-z]+$/i.test(attribute.name)))],
     ['SECURITY CONTROLS', 'No javascript URL links are present', () => Array.from(document.querySelectorAll('[href],[src]')).every(node => !/^\s*javascript:/i.test(node.getAttribute('href') || node.getAttribute('src') || ''))],
     ['SECURITY CONTROLS', 'No password input is present on the public page', () => document.querySelectorAll('input[type="password"]').length === 0],

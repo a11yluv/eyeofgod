@@ -179,6 +179,11 @@ check('Live page has CSV export control', () => assert.match(liveMarkup, /id="di
 check('Live diagnostics stylesheet styles the console', () => assert.match(liveCss, /#diagnostics-console-output/));
 check('Live diagnostics stylesheet hides filtered rows', () => assert.match(liveCss, /tr\[hidden\]/));
 check('Live page loads the current diagnostics stylesheet', () => assert.match(liveMarkup, /tests\/live-diagnostics\.css\?v=2/));
+check('Live page declares additive CSP source-lock policy', () => assert.match(liveMarkup, /data-eog-csp="source-lock"[^>]*script-src 'self'; connect-src 'self'; frame-src 'none'/));
+check('Live diagnostics reads the explicit CSP source-lock policy', () => assert.match(liveDiagnostics, /meta\[data-eog-csp="source-lock"\]/));
+check('Script source CSP diagnostic checks the source-lock policy', () => assert.match(liveDiagnostics, /cspIsExactly\('script-src', \["'self'"\], strictCsp\)/));
+check('Connect source CSP diagnostic checks the source-lock policy', () => assert.match(liveDiagnostics, /cspIsExactly\('connect-src', \["'self'"\], strictCsp\)/));
+check('Frame source CSP diagnostic checks the source-lock policy', () => assert.match(liveDiagnostics, /cspIsExactly\('frame-src', \["'none'"\], strictCsp\)/));
 check('Live page loads the black theme stylesheet', () => assert.match(liveMarkup, /assets\/css\/theme-black\.css\?v=1/));
 check('Support page loads the black theme stylesheet', () => assert.match(supportMarkup, /assets\/css\/theme-black\.css\?v=1/));
 check('Black theme declares a dark browser color scheme', () => assert.match(blackTheme, /color-scheme:\s*dark/i));

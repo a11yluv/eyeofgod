@@ -8,6 +8,8 @@
   <meta name="theme-color" content="#000000">
   <meta name="description" content="An introduction to Eye of God, an experimental browser gate for making automated access less convenient.">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; object-src 'none'; script-src 'self'; connect-src 'self'; frame-src 'none'; style-src 'self' https://fonts.googleapis.com; style-src-attr 'none'; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; worker-src 'self'; form-action 'self'; upgrade-insecure-requests">
+  <!-- This second policy is intentionally additive: CSP policies combine restrictively. -->
+  <meta http-equiv="Content-Security-Policy" data-eog-csp="source-lock" content="script-src 'self'; connect-src 'self'; frame-src 'none'">
   <title>Eye of God — A browser gate</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>

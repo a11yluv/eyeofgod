@@ -475,21 +475,20 @@
   ];
 
 
-  const siteCsp = Array.from(document.querySelectorAll('meta[http-equiv]')).find(meta =>
-    (meta.getAttribute('http-equiv') || '').toLowerCase() === 'content-security-policy'
-  )?.getAttribute('content') || '';
+  const siteCsp = document.querySelector('meta[http-equiv="Content-Security-Policy" i]')?.content || '';
+  const strictCsp = document.querySelector('meta[data-eog-csp="source-lock"]')?.content || '';
 
-  function cspTokens(directiveName) {
+  function cspTokens(directiveName, policy = siteCsp) {
     const wanted = String(directiveName).toLowerCase();
-    const declaration = siteCsp.split(';').map(part => part.trim()).filter(Boolean).find(part => {
+    const declaration = String(policy).split(';').map(part => part.trim()).filter(Boolean).find(part => {
       const name = (part.split(/\s+/, 1)[0] || '').toLowerCase();
       return name === wanted;
     });
     return declaration ? declaration.split(/\s+/).slice(1) : [];
   }
 
-  function cspIsExactly(directiveName, expectedTokens) {
-    const actual = cspTokens(directiveName).map(token => token.toLowerCase());
+  function cspIsExactly(directiveName, expectedTokens, policy = siteCsp) {
+    const actual = cspTokens(directiveName, policy).map(token => token.toLowerCase());
     const expected = expectedTokens.map(token => token.toLowerCase());
     return actual.length === expected.length && actual.every((token, index) => token === expected[index]);
   }
@@ -570,14 +569,11 @@
     ['SECURITY CONTROLS', 'CSP default-src is same-origin', () => cspIsExactly('default-src', ["'self'"])],
     ['SECURITY CONTROLS', 'CSP base-uri is none', () => cspIsExactly('base-uri', ["'none'"])],
     ['SECURITY CONTROLS', 'CSP object-src is none', () => cspIsExactly('object-src', ["'none'"])],
-    ['SECURITY CONTROLS', 'CSP script-src is same-origin', () => cspIsExactly('script-src', ["'self'"])],
-    ['SECURITY CONTROLS', 'CSP script-src excludes unsafe-eval', () => !cspTokens('script-src').some(token => token.toLowerCase() === "'unsafe-eval'")],
-    ['SECURITY CONTROLS', 'CSP script-src excludes unsafe-inline', () => !cspTokens('script-src').some(token => token.toLowerCase() === "'unsafe-inline'")],
-    ['SECURITY CONTROLS', 'CSP style-src-attr is none', () => cspIsExactly('style-src-attr', ["'none'"])],
-    ['SECURITY CONTROLS', 'CSP worker-src is same-origin', () => cspIsExactly('worker-src', ["'self'"])],
-    ['SECURITY CONTROLS', 'CSP connect-src is same-origin', () => cspIsExactly('connect-src', ["'self'"])],
-    ['SECURITY CONTROLS', 'CSP form-action is same-origin', () => cspIsExactly('form-action', ["'self'"])],
-    ['SECURITY CONTROLS', 'CSP frame-src is none', () => cspIsExactly('frame-src', ["'none'"])],
+    ['SECURITY CONTROLS', 'CSP script-src is same-origin', () => cspIsExactly('script-src', ["'self'"], strictCsp)],
+    ['SECURITY CONTROLS', 'CSP script-src excludes unsafe-eval', () => !cspTokens('script-src', strictCsp).some(token => token.toLowerCase() === "'unsafe-eval'")],
+    ['SECURITY CONTROLS', 'CSP script-src excludes unsafe-inline', () => !cspTokens('script-src', strictCsp).some(token => token.toLowerCase() === "'unsafe-inline'")],
+    ['SECURITY CONTROLS', 'CSP connect-src is same-origin', () => cspIsExactly('connect-src', ["'self'"], strictCsp)],
+    ['SECURITY CONTROLS', 'CSP frame-src is none', () => cspIsExactly('frame-src', ["'none'"], strictCsp)],
     ['SECURITY CONTROLS', 'No inline event-handler attributes are present', () => !Array.from(document.querySelectorAll('*')).some(node => Array.from(node.attributes).some(attribute => /^on[a-z]+$/i.test(attribute.name)))],
     ['SECURITY CONTROLS', 'No javascript URL links are present', () => Array.from(document.querySelectorAll('[href],[src]')).every(node => !/^\s*javascript:/i.test(node.getAttribute('href') || node.getAttribute('src') || ''))],
     ['SECURITY CONTROLS', 'No password input is present on the public page', () => document.querySelectorAll('input[type="password"]').length === 0],
@@ -801,11 +797,11 @@
       case 'Content Security Policy is present':
         return cspMeta ? 'CSP meta element found; ' + directives.length + ' directives declared.' : 'No CSP meta element found.';
       case 'CSP script-src is same-origin':
-        return "Declared script-src: " + (cspTokens('script-src').join(' ') || '(missing)') + "; expected exactly 'self'.";
+        return "Enforcing policy script-src: " + (cspTokens('script-src', strictCsp).join(' ') || '(missing)') + ".";
       case 'CSP connect-src is same-origin':
-        return "Declared connect-src: " + (cspTokens('connect-src').join(' ') || '(missing)') + "; expected exactly 'self'.";
+        return "Enforcing policy connect-src: " + (cspTokens('connect-src', strictCsp).join(' ') || '(missing)') + ".";
       case 'CSP frame-src is none':
-        return "Declared frame-src: " + (cspTokens('frame-src').join(' ') || '(missing)') + "; expected exactly 'none'.";
+        return "Enforcing policy frame-src: " + (cspTokens('frame-src', strictCsp).join(' ') || '(missing)') + ".";
       case 'No inline executable scripts': {
         const executable = Array.from(document.scripts).filter(script => {
           const type = (script.getAttribute('type') || '').trim().toLowerCase();

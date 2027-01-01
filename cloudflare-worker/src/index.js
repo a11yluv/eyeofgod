@@ -11,7 +11,7 @@ const CATEGORIES = new Set(["visitors", "crawler", "bots", "errors", "audit"]);
 const FORBIDDEN_LOG_FIELD = /^(?:.*token.*|eg|clearance|proof|authorization|cookie|setcookie|password|secret|private.?key|access.?key|secretaccesskey|api.?key|client.?secret|csrf)$/i;
 const SENSITIVE_FIELD = /^(?:email(?:address)?|ip(?:address)?|clientip|remoteip|sourceip|remoteaddress|sourceaddress|forwardedfor|user(?:id|name)?|fullname|firstname|lastname|displayname|phone(?:number)?|address|useragent|deviceid|session(?:id)?|fingerprint|location|geolocation|headers|requestheaders|url|requesturl|originalurl|referer|referrer|querystring)$/i;
 const RAW_SECRET_TEXT_PATTERNS = [
-  /(?:[?&]|%3[fF]|%26)(?:eg|clearance(?:_?token)?)(?:=|%3[dD])[A-HJ-KM-NP-Z2-9]{8}(?:[&#]|%26|%23|$)/i,
+  /(?:[?&]|%3[fF]|%26)(?:eg|clearance(?:_?token)?)(?:=|%3[dD])[A-HJ-NP-Z2-9]{8}(?:[&#]|%26|%23|$)/i,
   /\\bBearer\\s+[A-Za-z0-9._~+/-]{12,}={0,2}/i,
   /-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----/i,
   /\\beyJ[A-Za-z0-9_-]{8,}\\.[A-Za-z0-9_-]{8,}\\.[A-Za-z0-9_-]{8,}\\b/,
@@ -626,10 +626,13 @@ async function handleRequest(request, env) {
       storageConfigured: configured,
       stateConfigured: Boolean(env.EOG_STATE),
       pgpConfigured: Boolean(env.EOG_PGP_PUBLIC_KEY && env.EOG_PGP_FINGERPRINT),
+      tokenFingerprintingConfigured: typeof env.EOG_TOKEN_HMAC_KEY === "string" &&
+        env.EOG_TOKEN_HMAC_KEY.length >= 32,
       capabilities: {
         compressedLogArchives: true,
         pgpSensitiveArchives: true,
-        tokenFingerprintDeduplication: true,
+        tokenFingerprintDeduplication: typeof env.EOG_TOKEN_HMAC_KEY === "string" &&
+          env.EOG_TOKEN_HMAC_KEY.length >= 32,
         configurationArchiving: false,
         rawTokenArchiving: false,
       },
@@ -724,10 +727,11 @@ async function handleRequest(request, env) {
         });
         return json({ ok: true, archives }, 200, cors || {});
       } catch (error) {
-        archives = partialArchives(error);
+        const partial = partialArchives(error);
+        if (partial.length) archives = partial;
         console.error(JSON.stringify({
           event: "archive_flush_failed",
-          code: error instanceof Error ? error.message : "unknown",
+          code: error instanceof Error ? error.message.slice(0, 120) : "unknown",
           archivesCreated: archives.length,
         }));
         await recordArchiveRun(env, {

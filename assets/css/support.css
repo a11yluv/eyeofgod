@@ -1,30 +1,4 @@
-/* Small additions for the shared site stylesheet. */
-.support-banner-link {
-  display: block;
-  flex: 0 1 156px;
-  width: 156px;
-  min-width: 104px;
-  max-width: 156px;
-  overflow: hidden;
-  border-radius: 6px;
-  line-height: 0;
-  text-decoration: none;
-  transition: transform .16s ease;
-}
-
-.support-banner-link img {
-  display: block;
-  width: 100%;
-  height: auto;
-}
-
-.support-banner-link:hover { transform: translateY(-2px); }
-
-.support-banner-link:focus-visible {
-  outline: 2px solid #171717;
-  outline-offset: 4px;
-}
-
+/* GRAM address controls only. Shared page chrome and banner styles live in site.css. */
 .support-network-note {
   margin: 24px 0 20px;
   color: #555;
@@ -95,60 +69,7 @@
   font-size: 13px;
 }
 
-@media (max-width: 760px) {
-  .site-header {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-areas: "brand support" "nav nav";
-    align-items: center;
-    gap: 12px 14px;
-    padding: 12px 0;
-  }
-  .site-header > .brand { grid-area: brand; min-width: 0; }
-  .site-header > .support-banner-link {
-    grid-area: support;
-    flex-basis: 124px;
-    width: 124px;
-    min-width: 96px;
-  }
-  .site-header > .site-nav {
-    grid-area: nav;
-    justify-content: flex-end;
-  }
-}
-
 @media (max-width: 540px) {
-  .site-header {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-areas: "brand support" "nav nav";
-    align-items: center;
-    gap: 12px 10px;
-    padding: 15px 0;
-  }
-
-  .site-header > .brand { grid-area: brand; min-width: 0; }
-  .site-header > .support-banner-link {
-    grid-area: support;
-    width: clamp(72px, 24vw, 108px);
-    min-width: 0;
-    max-width: 108px;
-  }
-  .site-header > .site-nav {
-    grid-area: nav;
-    justify-content: flex-end;
-    padding-top: 0;
-  }
   .support-address-row { flex-direction: column; }
   .support-address-row button { min-height: 40px; }
-}
-
-@media (max-width: 360px) {
-  .page-shell { width: calc(100% - 24px); }
-  .brand-description { letter-spacing: .07em; }
-  .site-header > .support-banner-link { width: 68px; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .support-banner-link { transition: none; }
 }

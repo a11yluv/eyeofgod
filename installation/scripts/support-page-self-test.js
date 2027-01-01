@@ -8,34 +8,49 @@ const root = path.resolve(__dirname, '../..');
 const read = relative => fs.readFileSync(path.join(root, relative), 'utf8');
 const site = read('site.html');
 const page = read('support.html');
-const css = read('assets/css/support.css');
+const siteCss = read('assets/css/site.css');
+const supportCss = read('assets/css/support.css');
 const script = read('assets/js/site/support.js');
 const verifier = read('installation/scripts/verify-installation.js');
 const address = 'UQDAwwDICDVjc4IaV8bgvKztgNPy2SbEbxjsM2KmIl4zN9FQ';
 
+function header(html) {
+  const match = html.match(/<header class="site-header">[\s\S]*?<\/header>/);
+  assert.ok(match, 'Every public page must have the shared site header.');
+  return match[0].replace(/href="[^"]*"/g, 'href="#"');
+}
+
+function footer(html) {
+  const match = html.match(/<footer class="site-footer">[\s\S]*?<\/footer>/);
+  assert.ok(match, 'Every public page must have the shared site footer.');
+  return match[0];
+}
+
 assert.ok(site.includes('assets/images/support-banner-gram.png'), 'The site must show the GRAM support banner.');
-assert.ok(site.indexOf('class="support-banner-link"') < site.indexOf('<nav class="site-nav"'), 'The banner must sit beside the brand, before the main navigation.');
-assert.ok(!site.includes('support-banner-section'), 'The banner must not remain as a full-width footer section.');
-assert.ok(site.includes('assets/css/support.css?v=2'), 'The compact header styling must be loaded.');
+assert.ok(site.indexOf('class="support-banner-link"') < site.indexOf('<nav class="site-nav"'), 'The banner must sit beside the brand, before navigation.');
+assert.ok(!site.includes('support-banner-section'), 'The banner must not be a full-width footer section.');
+assert.ok(site.includes('assets/css/site.css?v=12'));
+assert.ok(!site.includes('assets/css/support.css'), 'The main page should not need donation-control styling.');
 assert.ok(page.includes('<title>Eye of God — Support</title>'));
-assert.ok(page.includes('assets/css/site.css?v=11'), 'The support page must load the exact shared site stylesheet.');
-assert.ok(page.includes('fonts.googleapis.com/css2?family=Source+Sans+3'), 'The support page must use the same font as site.html.');
-assert.ok(page.includes('<html lang="en" class="eyeofgod-verified">'), 'The standalone support page must make the shared stylesheet body visible.');
-assert.ok(page.includes('class="site-header"') && page.includes('class="site-nav"'), 'The support page must share the site header structure.');
-assert.ok(page.includes('class="site-footer"'), 'The support page must share the site footer structure.');
+assert.ok(page.includes('assets/css/site.css?v=12'), 'Both pages must use the exact same shared site stylesheet version.');
+assert.ok(page.includes('assets/css/support.css?v=3'), 'The support page may load only its address-control additions.');
+assert.ok(site.includes('fonts.googleapis.com/css2?family=Source+Sans+3') && page.includes('fonts.googleapis.com/css2?family=Source+Sans+3'));
+assert.ok(page.includes('<html lang="en" class="eyeofgod-verified">'), 'Standalone support page must show the shared-styled body.');
+assert.equal(header(site), header(page), 'The site and support page header markup must be identical apart from link destinations.');
+assert.equal(footer(site), footer(page), 'The site and support page footer markup must be identical.');
+assert.ok(siteCss.includes('.support-banner-link'), 'The banner must be styled by the common site stylesheet.');
+assert.ok(siteCss.includes('grid-template-areas: "brand support" "nav nav"'), 'Responsive shared header layout must live in the common site stylesheet.');
+assert.ok(!supportCss.includes('.site-header'), 'Support-specific CSS must not override the common site header.');
+assert.ok(!supportCss.includes('.support-banner-link'), 'Support-specific CSS must not override the common banner.');
+assert.ok(supportCss.includes('.support-address-row'));
 assert.ok(page.includes('Send GRAM via TON'));
 assert.equal(page.split(address).length - 1, 1, 'The receiving address must appear exactly once.');
 assert.ok(page.includes('Do not send native Toncoin (TON) or other assets'));
 assert.ok(page.includes('id="copy-gram-address"'));
 assert.ok(page.includes('assets/js/site/support.js'));
-assert.ok(page.includes("script-src 'self'"), 'The support page must restrict scripts to same-origin files.');
-assert.ok(!page.includes(' onclick=') && !page.includes(' onload=') && !page.includes(' onerror='), 'The support page must not use inline event handlers.');
+assert.ok(page.includes("script-src 'self'"));
+assert.ok(!page.includes(' onclick=') && !page.includes(' onload=') && !page.includes(' onerror='));
 assert.ok(script.includes('navigator.clipboard.writeText'));
-assert.ok(css.includes('.support-banner-link'));
-assert.ok(css.includes('width: 156px'), 'The desktop banner must be compact.');
-assert.ok(css.includes('grid-template-areas: "brand support" "nav nav"'), 'The mobile header must keep the banner beside the brand.');
-assert.ok(css.includes('.support-address-row'));
-assert.ok(verifier.includes('support.html'));
-assert.ok(verifier.includes('support-banner-gram.png'));
+assert.ok(verifier.includes('support.html') && verifier.includes('support-banner-gram.png'));
 
-process.stdout.write('GRAM support page shared styling, compact header banner, wallet address, and copy-control checks passed.\\n');
+process.stdout.write('Shared site/support page chrome, GRAM banner layout, wallet address, and copy-control checks passed.\\n');

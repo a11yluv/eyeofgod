@@ -116,6 +116,33 @@
 
     .site-nav a:hover { color: #000; text-decoration: underline; }
 
+    /* Shared header support banner — used by site.html and support.html. */
+    .support-banner-link {
+      display: block;
+      flex: 0 1 156px;
+      width: 156px;
+      min-width: 104px;
+      max-width: 156px;
+      overflow: hidden;
+      border-radius: 6px;
+      line-height: 0;
+      text-decoration: none;
+      transition: transform .16s ease;
+    }
+
+    .support-banner-link img {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+
+    .support-banner-link:hover { transform: translateY(-2px); }
+
+    .support-banner-link:focus-visible {
+      outline: 2px solid #171717;
+      outline-offset: 4px;
+    }
+
     .intro {
       display: grid;
       grid-template-columns: minmax(0, 1fr) 190px;
@@ -387,8 +414,28 @@
 
     @media (max-width: 760px) {
       .page-shell { width: min(100% - 36px, var(--measure)); }
-      .site-header { min-height: 78px; }
-      .site-nav { gap: 15px; font-size: 13px; }
+      .site-header {
+        min-height: 78px;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        grid-template-areas: "brand support" "nav nav";
+        align-items: center;
+        gap: 12px 14px;
+        padding: 12px 0;
+      }
+      .site-header > .brand { grid-area: brand; min-width: 0; }
+      .site-header > .support-banner-link {
+        grid-area: support;
+        flex-basis: 124px;
+        width: 124px;
+        min-width: 96px;
+      }
+      .site-header > .site-nav {
+        grid-area: nav;
+        justify-content: flex-end;
+        gap: 15px;
+        font-size: 13px;
+      }
       .intro {
         grid-template-columns: minmax(0, 1fr) 110px;
         gap: 20px;
@@ -405,7 +452,19 @@
     }
 
     @media (max-width: 540px) {
-      .site-header { align-items: flex-start; padding: 17px 0; }
+      .site-header {
+        align-items: center;
+        padding: 15px 0;
+      }
+      .site-header > .support-banner-link {
+        width: clamp(72px, 24vw, 108px);
+        min-width: 0;
+        max-width: 108px;
+      }
+      .site-header > .site-nav {
+        justify-content: flex-end;
+        padding-top: 0;
+      }
       .brand-mark { width: 37px; height: 37px; flex-basis: 37px; }
       .brand-name { font-size: 15px; }
       .brand-description { font-size: 9px; }
@@ -430,7 +489,14 @@
       #reset-verification { right: 12px; bottom: 10px; }
     }
 
+    @media (max-width: 360px) {
+      .page-shell { width: calc(100% - 24px); }
+      .brand-description { letter-spacing: .07em; }
+      .site-header > .support-banner-link { width: 68px; }
+    }
+
     @media (prefers-reduced-motion: reduce) {
+      .support-banner-link { transition: none; }
       html { scroll-behavior: auto; }
       *, *::before, *::after { transition-duration: .01ms !important; }
     }

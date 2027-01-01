@@ -479,6 +479,21 @@
     (meta.getAttribute('http-equiv') || '').toLowerCase() === 'content-security-policy'
   )?.getAttribute('content') || '';
 
+  function cspTokens(directiveName) {
+    const wanted = String(directiveName).toLowerCase();
+    const declaration = siteCsp.split(';').map(part => part.trim()).filter(Boolean).find(part => {
+      const name = (part.split(/\s+/, 1)[0] || '').toLowerCase();
+      return name === wanted;
+    });
+    return declaration ? declaration.split(/\s+/).slice(1) : [];
+  }
+
+  function cspIsExactly(directiveName, expectedTokens) {
+    const actual = cspTokens(directiveName).map(token => token.toLowerCase());
+    const expected = expectedTokens.map(token => token.toLowerCase());
+    return actual.length === expected.length && actual.every((token, index) => token === expected[index]);
+  }
+
   const additionalDiagnostics = [
     // SEO and metadata integrity.
     ['SITE METADATA', 'UTF-8 character encoding is declared', () => /utf-8/i.test(document.querySelector('meta[charset]')?.getAttribute('charset') || '')],
@@ -488,6 +503,9 @@
     ['SITE METADATA', 'Page carries the intended noindex policy', () => /noindex/i.test(document.querySelector('meta[name="robots"]')?.content || '')],
     ['SITE METADATA', 'Referrer policy suppresses referrer leakage', () => (document.querySelector('meta[name="referrer"]')?.content || '').toLowerCase() === 'no-referrer'],
     ['SITE METADATA', 'Theme colour metadata exists', () => Boolean(document.querySelector('meta[name="theme-color"]')?.content)],
+    ['THEME', 'Black theme stylesheet is loaded', () => Boolean(document.querySelector('link[href*="assets/css/theme-black.css"]')?.sheet)],
+    ['THEME', 'Document declares dark browser controls', () => getComputedStyle(document.documentElement).colorScheme.includes('dark')],
+    ['THEME', 'Document canvas uses a pure black background', () => getComputedStyle(document.documentElement).backgroundColor === 'rgb(0, 0, 0)'],
     ['SITE METADATA', 'Viewport uses device width and initial scale', () => {
       const value = document.querySelector('meta[name="viewport"]')?.content || '';
       return /width\s*=\s*device-width/i.test(value) && /initial-scale\s*=\s*1(?:\.0)?/i.test(value);
@@ -549,17 +567,17 @@
     ['PERFORMANCE', 'No embedded media players are loaded on the introduction page', () => document.querySelectorAll('video,audio,iframe').length === 0],
 
     // Security controls and safe markup.
-    ['SECURITY CONTROLS', 'CSP default-src is same-origin', () => /(?:^|;)\s*default-src\s+'self'(?:\s|;|$)/i.test(siteCsp)],
-    ['SECURITY CONTROLS', 'CSP base-uri is none', () => /(?:^|;)\s*base-uri\s+'none'(?:\s|;|$)/i.test(siteCsp)],
-    ['SECURITY CONTROLS', 'CSP object-src is none', () => /(?:^|;)\s*object-src\s+'none'(?:\s|;|$)/i.test(siteCsp)],
-    ['SECURITY CONTROLS', 'CSP script-src is same-origin', () => /(?:^|;)\s*script-src\s+'self'(?:\s|;|$)/i.test(siteCsp)],
-    ['SECURITY CONTROLS', 'CSP script-src excludes unsafe-eval', () => !/script-src[^;]*['"]unsafe-eval['"]/i.test(siteCsp)],
-    ['SECURITY CONTROLS', 'CSP script-src excludes unsafe-inline', () => !/script-src[^;]*['"]unsafe-inline['"]/i.test(siteCsp)],
-    ['SECURITY CONTROLS', 'CSP style-src-attr is none', () => /(?:^|;)\s*style-src-attr\s+'none'(?:\s|;|$)/i.test(siteCsp)],
-    ['SECURITY CONTROLS', 'CSP worker-src is same-origin', () => /(?:^|;)\s*worker-src\s+'self'(?:\s|;|$)/i.test(siteCsp)],
-    ['SECURITY CONTROLS', 'CSP connect-src is same-origin', () => /(?:^|;)\s*connect-src\s+'self'(?:\s|;|$)/i.test(siteCsp)],
-    ['SECURITY CONTROLS', 'CSP form-action is same-origin', () => /(?:^|;)\s*form-action\s+'self'(?:\s|;|$)/i.test(siteCsp)],
-    ['SECURITY CONTROLS', 'CSP frame-src is none', () => /(?:^|;)\s*frame-src\s+'none'(?:\s|;|$)/i.test(siteCsp)],
+    ['SECURITY CONTROLS', 'CSP default-src is same-origin', () => cspIsExactly('default-src', ["'self'"])],
+    ['SECURITY CONTROLS', 'CSP base-uri is none', () => cspIsExactly('base-uri', ["'none'"])],
+    ['SECURITY CONTROLS', 'CSP object-src is none', () => cspIsExactly('object-src', ["'none'"])],
+    ['SECURITY CONTROLS', 'CSP script-src is same-origin', () => cspIsExactly('script-src', ["'self'"])],
+    ['SECURITY CONTROLS', 'CSP script-src excludes unsafe-eval', () => !cspTokens('script-src').some(token => token.toLowerCase() === "'unsafe-eval'")],
+    ['SECURITY CONTROLS', 'CSP script-src excludes unsafe-inline', () => !cspTokens('script-src').some(token => token.toLowerCase() === "'unsafe-inline'")],
+    ['SECURITY CONTROLS', 'CSP style-src-attr is none', () => cspIsExactly('style-src-attr', ["'none'"])],
+    ['SECURITY CONTROLS', 'CSP worker-src is same-origin', () => cspIsExactly('worker-src', ["'self'"])],
+    ['SECURITY CONTROLS', 'CSP connect-src is same-origin', () => cspIsExactly('connect-src', ["'self'"])],
+    ['SECURITY CONTROLS', 'CSP form-action is same-origin', () => cspIsExactly('form-action', ["'self'"])],
+    ['SECURITY CONTROLS', 'CSP frame-src is none', () => cspIsExactly('frame-src', ["'none'"])],
     ['SECURITY CONTROLS', 'No inline event-handler attributes are present', () => !Array.from(document.querySelectorAll('*')).some(node => Array.from(node.attributes).some(attribute => /^on[a-z]+$/i.test(attribute.name)))],
     ['SECURITY CONTROLS', 'No javascript URL links are present', () => Array.from(document.querySelectorAll('[href],[src]')).every(node => !/^\s*javascript:/i.test(node.getAttribute('href') || node.getAttribute('src') || ''))],
     ['SECURITY CONTROLS', 'No password input is present on the public page', () => document.querySelectorAll('input[type="password"]').length === 0],
@@ -755,7 +773,7 @@
       case 'Main stylesheet is loaded':
         return document.querySelector('link[href*="assets/css/site.css"]')?.sheet ? 'Main site stylesheet is loaded.' : 'Main site stylesheet is not loaded.';
       case 'Diagnostics stylesheet is loaded':
-        return document.querySelector('link[href*="tests/compact-diagnostics.css"]')?.sheet ? 'Diagnostics stylesheet is loaded.' : 'Diagnostics stylesheet is not loaded.';
+        return document.querySelector('link[href*="tests/live-diagnostics.css"]')?.sheet ? 'Live diagnostics stylesheet is loaded.' : 'Live diagnostics stylesheet is not loaded.';
       case 'Site session guard initialized':
         return 'Reset function: ' + typeof window.eyeOfGodResetVerification +
           '; verified class: ' + document.documentElement.classList.contains('eyeofgod-verified') + '.';
@@ -782,6 +800,12 @@
       }
       case 'Content Security Policy is present':
         return cspMeta ? 'CSP meta element found; ' + directives.length + ' directives declared.' : 'No CSP meta element found.';
+      case 'CSP script-src is same-origin':
+        return "Declared script-src: " + (cspTokens('script-src').join(' ') || '(missing)') + "; expected exactly 'self'.";
+      case 'CSP connect-src is same-origin':
+        return "Declared connect-src: " + (cspTokens('connect-src').join(' ') || '(missing)') + "; expected exactly 'self'.";
+      case 'CSP frame-src is none':
+        return "Declared frame-src: " + (cspTokens('frame-src').join(' ') || '(missing)') + "; expected exactly 'none'.";
       case 'No inline executable scripts': {
         const executable = Array.from(document.scripts).filter(script => {
           const type = (script.getAttribute('type') || '').trim().toLowerCase();

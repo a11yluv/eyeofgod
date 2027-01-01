@@ -154,6 +154,8 @@ check('Robots builder accepts CRLF input', () => assert.match(robotsBuilder.buil
 const liveDiagnostics = read('tests/live-diagnostics.js');
 const liveMarkup = read('site.html');
 const liveCss = read('tests/live-diagnostics.css');
+const blackTheme = read('assets/css/theme-black.css');
+const supportMarkup = read('support.html');
 const extraSection = liveDiagnostics.slice(liveDiagnostics.indexOf('const additionalDiagnostics'), liveDiagnostics.indexOf('for (const [area, name, run]'));
 const liveExtraCount = (extraSection.match(/^\s+\['/gm) || []).length;
 check('Live diagnostics adds at least eighty extra checks', () => assert.ok(liveExtraCount >= 80));
@@ -162,6 +164,8 @@ check('Live diagnostics no longer assumes 54 tests', () => assert.doesNotMatch(l
 check('Live diagnostics includes a robots audit', () => assert.match(liveDiagnostics, /ROBOTS & CRAWL/));
 check('Live diagnostics includes performance tests', () => assert.match(liveDiagnostics, /PERFORMANCE/));
 check('Live diagnostics includes security tests', () => assert.match(liveDiagnostics, /SECURITY CONTROLS/));
+check('Live page uses a black theme colour', () => assert.match(liveMarkup, /name="theme-color" content="#000000"/));
+check('Support page uses a black theme colour', () => assert.match(supportMarkup, /name="theme-color" content="#000000"/));
 check('Live diagnostics includes accessibility tests', () => assert.match(liveDiagnostics, /ACCESSIBILITY/));
 check('Live diagnostics logs PASS and FAIL outcomes', () => assert.match(liveDiagnostics, /appendConsole\(passed \? 'PASS' : 'FAIL'/));
 check('Live diagnostics creates a CSV export', () => assert.match(liveDiagnostics, /text\/csv;charset=utf-8/));
@@ -174,6 +178,15 @@ check('Live page has console output surface', () => assert.match(liveMarkup, /id
 check('Live page has CSV export control', () => assert.match(liveMarkup, /id="diagnostics-export"/));
 check('Live diagnostics stylesheet styles the console', () => assert.match(liveCss, /#diagnostics-console-output/));
 check('Live diagnostics stylesheet hides filtered rows', () => assert.match(liveCss, /tr\[hidden\]/));
+check('Live page loads the current diagnostics stylesheet', () => assert.match(liveMarkup, /tests\/live-diagnostics\.css\?v=2/));
+check('Live page loads the black theme stylesheet', () => assert.match(liveMarkup, /assets\/css\/theme-black\.css\?v=1/));
+check('Support page loads the black theme stylesheet', () => assert.match(supportMarkup, /assets\/css\/theme-black\.css\?v=1/));
+check('Black theme declares a dark browser color scheme', () => assert.match(blackTheme, /color-scheme:\s*dark/i));
+check('Black theme uses a pure black page canvas', () => assert.match(blackTheme, /background:\s*#000(?:;|\s)/i));
+check('Live diagnostics parses CSP directives by their directive name', () => assert.match(liveDiagnostics, /function cspTokens\(directiveName\)/));
+check('Live diagnostics checks CSP source lists exactly', () => assert.ok(liveDiagnostics.includes("cspIsExactly('script-src', [\"'self'\"])")));
+check('Failed CSP diagnostics report declared directive tokens', () => assert.match(liveDiagnostics, /Declared connect-src:/));
+check('Live diagnostics JavaScript is cache-busted', () => assert.match(liveMarkup, /tests\/live-diagnostics\.js\?v=5/));
 
 const creatorDiagnostics = read('installation/standalone/runtime/creator/diagnostics.js');
 const creatorMarkup = read('installation/standalone/runtime/creator/diagnostics.html');

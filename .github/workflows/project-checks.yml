@@ -36,6 +36,9 @@ jobs:
       - name: Run installation-library self-tests
         run: node installation/scripts/self-test.js
 
+      - name: Run 100+ diagnostics contract tests
+        run: node --test installation/scripts/diagnostics-self-test.js
+
       - name: Compile HTE and EPoW WebAssembly kernel
         run: sh assets/wasm/build.sh
 

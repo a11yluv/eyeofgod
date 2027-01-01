@@ -123,6 +123,7 @@ The library uses built-in Node.js APIs and has no third-party package dependenci
 node installation/scripts/validate-config.js installation/config.json
 node installation/scripts/self-test.js
 node installation/scripts/verify-installation.js .
+node --test installation/scripts/diagnostics-self-test.js
 ```
 
 To regenerate the reference configuration from the canonical defaults:

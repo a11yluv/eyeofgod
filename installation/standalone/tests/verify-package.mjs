@@ -25,7 +25,7 @@ const errors = [];
 const diagnosticsSource = await readFile(path.join(runtime, 'creator/diagnostics.js'), 'utf8');
 const diagnosticsHtml = await readFile(path.join(runtime, 'creator/diagnostics.html'), 'utf8');
 for (const [label, condition] of [
-  ['100+ diagnostics guard', /tests\\.length < 100/.test(diagnosticsSource)],
+  ['100+ diagnostics guard', diagnosticsSource.includes('tests.length < 100')],
   ['selection dropdown', /id="run-select"/.test(diagnosticsHtml)],
   ['PASS/FAIL filter dropdown', /id="filter-select"/.test(diagnosticsHtml)],
   ['CSV export control', /id="export"/.test(diagnosticsHtml)],

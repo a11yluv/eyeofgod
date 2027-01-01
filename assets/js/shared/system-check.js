@@ -92,7 +92,7 @@
           if (message.type !== 'self-test') return;
           finish({
             ok:message.ok === true, roundTrip:true, crypto:message.sha256KnownAnswer === true,
-            bigInt:message.bigInt === true, memory:message.memory === true,
+            random:message.random === true, bigInt:message.bigInt === true, memory:message.memory === true,
             hashBatchMs:Number.isFinite(message.hashBatchMs) ? message.hashBatchMs : null
           });
         };
@@ -118,10 +118,11 @@
     }, settings.isPhone === true);
     const checks = {
       mainSha256, secureRandom, workerRoundTrip:worker.roundTrip, workerSha256:worker.crypto,
+      workerRandom:worker.random,
       workerBigInt:worker.bigInt, workerMemory:worker.memory, bigInt, memory,
       sessionStorage, webAssembly
     };
-    const required = ['mainSha256','secureRandom','workerRoundTrip','workerSha256','workerBigInt','workerMemory','bigInt','memory','sessionStorage'];
+    const required = ['mainSha256','secureRandom','workerRoundTrip','workerSha256','workerRandom','workerBigInt','workerMemory','bigInt','memory','sessionStorage'];
     return {
       version:1, ready:required.every(name => checks[name] === true), checks,
       capacityTier:plan.capacityTier, recommendedWorkers:plan.recommendedWorkers,

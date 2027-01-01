@@ -258,7 +258,7 @@
   const nonce = Array.from(crypto.getRandomValues(new Uint8Array(32)))
     .map(value => value.toString(16).padStart(2, '0')).join('');
   const workerUrl = new URL(CONFIG.gate.worker || 'assets/js/gate/pow-worker.js', document.baseURI);
-  workerUrl.searchParams.set('v', '3');
+  workerUrl.searchParams.set('v', '4');
   let classificationReady = false;
   let currentBrowserSignals = null;
   let activeRun = 0;
@@ -332,6 +332,7 @@
       strongSignals: signalFlags.slice(),
       weakerSignals: browserSignals.weakerSignals.slice(),
       gpuRenderer: browserSignals.gpu.renderer || null,
+      systemCheck: browserSignals.systemCheck || null,
       signals: { ...inputSignals },
       assessedAt: new Date().toISOString()
     };
@@ -589,10 +590,25 @@
   schedulePupilStep();
 
   const browserSignals = inspectBrowser();
-  const [cdpLeak, virtualTimeTampering] = await Promise.all([
+  rate.textContent = 'SYSTEM CHECK';
+  const [cdpLeak, virtualTimeTampering, systemCheck] = await Promise.all([
     detectCDPSerializationLeak(),
-    detectVirtualTimeTampering()
+    detectVirtualTimeTampering(),
+    window.EOGSystemCheck.run({
+      workerUrl: workerUrl.href,
+      isPhone: !!(browserSignals.device && browserSignals.device.isPhone)
+    })
   ]);
+  if (!systemCheck.ready) {
+    const failedChecks = Object.keys(systemCheck.checks)
+      .filter(name => name !== 'webAssembly' && systemCheck.checks[name] !== true);
+    rate.textContent = 'SYSTEM CHECK FAILED';
+    rate.setAttribute('aria-label', 'Browser system check failed: ' + failedChecks.join(', '));
+    rate.title = 'Required browser capabilities failed: ' + failedChecks.join(', ');
+    return;
+  }
+  cores = systemCheck.recommendedWorkers;
+  rate.textContent = 'SYSTEM OK';
 
   const strongSignals = [];
   if (browserSignals.webdriver) strongSignals.push('navigator.webdriver === true');
@@ -634,8 +650,11 @@
     strongSignals: strongSignals,
     weakerSignals: weakerSignals,
     gpu: browserSignals.gpu,
-    device: browserSignals.device
+    device: browserSignals.device,
+    systemCheck: systemCheck
   };
+  currentBrowserSignals = finalSignals;
+  classificationReady = true;
 
   // If a synthetic click occurs after the page has begun its normal challenge,
   // restart once with the CLI profile. It never escalates a visitor to Shadowrealm.

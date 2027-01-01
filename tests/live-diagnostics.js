@@ -292,7 +292,7 @@
       name: 'Diagnostics stylesheet is loaded',
       description: 'Checks that the stylesheet for the diagnostics table has been loaded.',
       run: () => {
-        const link = document.querySelector('link[href*="tests/compact-diagnostics.css"]');
+        const link = document.querySelector('link[href*="tests/live-diagnostics.css"]');
         return Boolean(link && link.sheet);
       }
     },

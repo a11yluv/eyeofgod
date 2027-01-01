@@ -96,11 +96,24 @@
 }
 
 @media (max-width: 760px) {
-  .site-header { gap: 16px; }
-  .support-banner-link {
+  .site-header {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "brand support" "nav nav";
+    align-items: center;
+    gap: 12px 14px;
+    padding: 12px 0;
+  }
+  .site-header > .brand { grid-area: brand; min-width: 0; }
+  .site-header > .support-banner-link {
+    grid-area: support;
     flex-basis: 124px;
     width: 124px;
     min-width: 96px;
+  }
+  .site-header > .site-nav {
+    grid-area: nav;
+    justify-content: flex-end;
   }
 }
 

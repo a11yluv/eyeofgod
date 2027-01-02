@@ -78,6 +78,42 @@ paths:
         "400": { description: Invalid theme data. }
         "413": { description: Theme profile too large. }
         "429": { description: Per-device write rate limit reached. }
+  /api/v1/themes:
+    get:
+      security: []
+      summary: Load theme preferences for a browser-held random device key
+      parameters:
+        - name: X-EOG-Theme-Key
+          in: header
+          required: true
+          schema: { type: string, pattern: "^[a-fA-F0-9]{64}$" }
+      responses:
+        "200": { description: Theme profile or null when none has been saved. }
+        "401": { description: Missing or invalid device key. }
+    put:
+      security: []
+      summary: Save unencrypted per-user theme preferences
+      parameters:
+        - name: X-EOG-Theme-Key
+          in: header
+          required: true
+          schema: { type: string, pattern: "^[a-fA-F0-9]{64}$" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [schemaVersion, activeTheme, savedThemes]
+              properties:
+                schemaVersion: { type: integer, enum: [1] }
+                activeTheme: { type: object }
+                savedThemes: { type: array, maxItems: 12, items: { type: object } }
+      responses:
+        "200": { description: Theme profile saved as plaintext JSON; old revisions may be zipped at the 1 GiB active-data threshold. }
+        "400": { description: Invalid theme data. }
+        "413": { description: Theme profile too large. }
+        "429": { description: Per-device write rate limit reached. }
   /api/v1/archive/status:
     get:
       summary: Pending archive queue and last flush outcome

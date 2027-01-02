@@ -181,10 +181,10 @@ check('Live page has CSV export control', () => assert.match(liveMarkup, /id="di
 check('Live diagnostics stylesheet styles the console', () => assert.match(liveCss, /#diagnostics-console-output/));
 check('Live diagnostics stylesheet hides filtered rows', () => assert.match(liveCss, /tr\[hidden\]/));
 check('Live page loads the current diagnostics stylesheet', () => assert.match(liveMarkup, /tests\/live-diagnostics\.css\?v=2/));
-check('Live page declares additive CSP source-lock policy', () => assert.match(liveMarkup, /data-eog-csp="source-lock"[^>]*script-src 'self'; connect-src 'self'; frame-src 'none'/));
+check('Live page declares additive CSP source-lock policy', () => assert.match(liveMarkup, /data-eog-csp="source-lock"[^>]*script-src 'self'; connect-src 'self' https://eog-api\\.eyeofgods\\.workers\\.dev; frame-src 'none'/));
 check('Live diagnostics reads the explicit CSP source-lock policy', () => assert.match(liveDiagnostics, /meta\[data-eog-csp="source-lock"\]/));
 check('Script source CSP diagnostic uses external-policy tri-state', () => assert.match(liveDiagnostics, /cspSourceLockResult\('script-src'/));
-check('Connect source CSP diagnostic uses external-policy tri-state', () => assert.match(liveDiagnostics, /cspSourceLockResult\('connect-src'/));
+check('Connect source CSP diagnostic allows exactly the site and EOG theme API', () => assert.ok(liveDiagnostics.includes("cspSourceLockResult('connect-src', [\"'self'\", \"https://eog-api.eyeofgods.workers.dev\"])")));
 check('Frame source CSP diagnostic uses external-policy tri-state', () => assert.match(liveDiagnostics, /cspSourceLockResult\('frame-src'/));
 check('CSP source-lock checks use the browser-interference tri-state', () => assert.match(liveDiagnostics, /function cspSourceLockResult\(directiveName, expectedTokens\)/));
 check('Diagnostics marks external CSP policy conflicts as not applicable', () => assert.match(liveDiagnostics, /NOT APPLICABLE: Kaspersky or another browser\/host security layer/));
@@ -198,6 +198,11 @@ check('Black theme declares a dark browser color scheme', () => assert.match(bla
 check('Theme dialog is included on site and support pages', () => assert.match(liveMarkup, /id="eog-theme-dialog"/) && assert.match(supportMarkup, /id="eog-theme-dialog"/));
 check('Theme manager generates its palette locally', () => assert.match(themeManager, /function palette\(t\)/));
 check('Theme manager sync does not expose archive bearer credentials', () => assert.match(themeManager, /api\/v1\/themes/) && assert.doesNotMatch(themeManager, /EOG_INGEST_TOKEN|Authorization:\s*Bearer/));
+check('Site and support CSP allow only the EOG theme API origin for connections', () => {
+  assert.match(liveMarkup, /connect-src 'self' https:\/\/eog-api\.eyeofgods\.workers\.dev/);
+  assert.match(supportMarkup, /connect-src 'self' https:\/\/eog-api\.eyeofgods\.workers\.dev/);
+});
+
 check('Theme manager supports local backup import and export', () => assert.match(themeManager, /function exportBackup\(\)/) && assert.match(themeManager, /function importBackup\(file\)/));
 check('Theme manager stylesheet styles an accessible dialog', () => assert.match(themeManagerCss, /eog-theme-dialog::backdrop/));
 check('Theme palette CSS supports white and custom backgrounds', () => assert.match(blackTheme, /data-eog-theme="white"/) && assert.match(blackTheme, /data-eog-background="white"/));

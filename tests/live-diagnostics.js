@@ -602,7 +602,7 @@
     ['SECURITY CONTROLS', 'CSP script-src excludes unsafe-inline', () => !cspTokens('script-src', strictCsp).some(token => token.toLowerCase() === "'unsafe-inline'")],
     ['SECURITY CONTROLS', 'CSP style-src-attr is none', () => cspIsExactly('style-src-attr', ["'none'"])],
     ['SECURITY CONTROLS', 'CSP worker-src is same-origin', () => cspIsExactly('worker-src', ["'self'"])],
-    ['SECURITY CONTROLS', 'CSP connect-src is same-origin', () => cspSourceLockResult('connect-src', ["'self'"])],
+    ['SECURITY CONTROLS', 'CSP connect-src allows only EOG API', () => cspSourceLockResult('connect-src', ["'self'", "https://eog-api.eyeofgods.workers.dev"])],
     ['SECURITY CONTROLS', 'CSP form-action is same-origin', () => cspIsExactly('form-action', ["'self'"])],
     ['SECURITY CONTROLS', 'CSP frame-src is none', () => cspSourceLockResult('frame-src', ["'none'"])],
     ['SECURITY CONTROLS', 'No inline event-handler attributes are present', () => !Array.from(document.querySelectorAll('*')).some(node => Array.from(node.attributes).some(attribute => /^on[a-z]+$/i.test(attribute.name)))],
@@ -828,7 +828,7 @@
       case 'Content Security Policy is present':
         return cspMeta ? 'CSP meta element found; ' + directives.length + ' directives declared.' : 'No CSP meta element found.';
       case 'CSP script-src is same-origin':
-      case 'CSP connect-src is same-origin':
+      case 'CSP connect-src allows only EOG API':
       case 'CSP frame-src is none':
         if (shouldSkipCspSourceChecks()) {
           return 'NOT APPLICABLE: Kaspersky or another browser/host security layer may inject or rewrite the effective CSP. This page cannot inspect extension-level policy; EOG does not count this as a failure.';
@@ -1037,7 +1037,7 @@
       }
       const renderedOutput = valueOutput(test, passed);
       const isCspSourceLockCheck = test.name === 'CSP script-src is same-origin' ||
-        test.name === 'CSP connect-src is same-origin' ||
+        test.name === 'CSP connect-src allows only EOG API' ||
         test.name === 'CSP frame-src is none';
       const output = passed || skipped
         ? renderedOutput
@@ -1098,7 +1098,7 @@
           : 'EOG-declared CSP source-lock checks enabled.');
         runTests(tests.filter(item => [
           'CSP script-src is same-origin',
-          'CSP connect-src is same-origin',
+          'CSP connect-src allows only EOG API',
           'CSP frame-src is none'
         ].includes(item.name)));
       });

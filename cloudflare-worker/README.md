@@ -75,3 +75,14 @@ The dependency-free Fetch client is available at `client/index.js`, with TypeScr
 ## Operational history
 
 D1 stores scheduled/manual archive flush outcomes in `archive_runs`. The latest result and pending queue counts are available through the authenticated archive status endpoint. Run history is pruned after 30 days; token fingerprints are pruned after 90 days.
+
+
+## Per-user appearance themes
+
+- Browser users create a random 256-bit device capability key. Only its HMAC-SHA-256 owner hash appears in object paths; the raw key and personal identifiers are never uploaded or logged.
+- `GET /api/v1/themes` and `PUT /api/v1/themes` use the `X-EOG-Theme-Key` capability header, separate from the archive-ingest bearer token.
+- The API accepts only theme mode, black/white background, name, hex accent and saved-theme list. Payloads are limited to 32 KiB and 40 writes per device key per hour.
+- Current profiles live at `everything/peruserthemes/users/<owner-hash>/current.json`; older snapshots live under `everything/peruserthemes/versions/`.
+- Theme JSON is deliberately **not OpenPGP-encrypted by EOG**. It contains appearance preferences only, not names, emails, tokens, IP addresses or browser identifiers. The bucket itself remains private.
+- When active data reaches 1 GiB, older revisions are batched into verified ZIP files under `everything/peruserthemes/archives/`. Each archive contains a SHA-256 manifest. Source revisions are removed only after upload and HEAD verification; failed deletes are retried. Current per-user profiles are never archived or removed.
+- Compaction runs after saves and during scheduled maintenance. Other bucket prefixes and existing encrypted logs are untouched.

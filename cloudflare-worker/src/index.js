@@ -2,11 +2,17 @@ import * as openpgp from "openpgp";
 import { strToU8, zipSync } from "fflate";
 
 const SERVICE = "eye-of-god-api";
-const VERSION = "1.2.0";
+const VERSION = "1.3.0";
 const MAX_BODY_BYTES = 64 * 1024;
 const MAX_ARCHIVE_ROWS = 100;
 const MAX_ARCHIVE_BATCH_BYTES = 256 * 1024;
 const TOKEN_FINGERPRINT_RETENTION_DAYS = 90;
+const MAX_THEME_BODY_BYTES = 32 * 1024;
+const MAX_THEME_WRITE_PER_HOUR = 40;
+const THEME_PREFIX = "everything/peruserthemes/";
+const THEME_ARCHIVE_THRESHOLD_BYTES = 1024 * 1024 * 1024;
+const THEME_ARCHIVE_BATCH_BYTES = 8 * 1024 * 1024;
+const THEME_ARCHIVE_BATCH_FILES = 256;
 const CATEGORIES = new Set(["visitors", "crawler", "bots", "errors", "audit"]);
 const FORBIDDEN_LOG_FIELD = /^(?:.*token.*|eg|clearance|proof|authorization|cookie|setcookie|password|secret|private.?key|access.?key|secretaccesskey|api.?key|client.?secret|csrf)$/i;
 const SENSITIVE_FIELD = /^(?:email(?:address)?|ip|ipaddr|ipaddress|clientip(?:address)?|remoteip(?:address)?|sourceip(?:address)?|remoteaddress|sourceaddress|forwardedfor|xforwardedfor|user(?:id|name)?|fullname|firstname|lastname|displayname|phone(?:number)?|address|useragent|deviceid|devicehash|session(?:id)?|visitor(?:id|hash)?|browser(?:id|hash)?|.*fingerprint.*|location|geolocation|headers|requestheaders|url|requesturl|originalurl|referer|referrer|querystring)$/i;
@@ -37,8 +43,8 @@ function getCors(request, env) {
   if (!env.ALLOWED_ORIGIN || origin !== env.ALLOWED_ORIGIN) return null;
   return {
     "Access-Control-Allow-Origin": env.ALLOWED_ORIGIN,
-    "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-    "Access-Control-Allow-Headers": "Content-Type, Authorization",
+    "Access-Control-Allow-Methods": "GET, POST, PUT, OPTIONS",
+    "Access-Control-Allow-Headers": "Content-Type, Authorization, X-EOG-Theme-Key",
     "Access-Control-Max-Age": "600",
     "Vary": "Origin",
   };
@@ -616,6 +622,179 @@ async function ingestArchiveRecord(env, body) {
   };
 }
 
+
+export function validateThemeProfile(value) {
+  if (!value || typeof value !== "object" || Array.isArray(value) || value.schemaVersion !== 1) {
+    throw Object.assign(new Error("invalid_theme_profile"), { status: 400 });
+  }
+  const cleanTheme = (theme, saved = false) => {
+    if (!theme || typeof theme !== "object" || Array.isArray(theme)) throw Object.assign(new Error("invalid_theme"), {status:400});
+    const mode = theme.mode;
+    const background = theme.background;
+    const name = typeof theme.name === "string" ? theme.name.normalize("NFC").trim() : "";
+    if (!["black","white","custom"].includes(mode) || !["black","white"].includes(background) ||
+        !name || name.length > 32 || /[\u0000-\u001f\u007f]/.test(name)) {
+      throw Object.assign(new Error("invalid_theme_fields"), {status:400});
+    }
+    const result = {mode, background:mode==="white"?"white":mode==="black"?"black":background, name,
+      accent:mode==="white"?"#171717":mode==="black"?"#ededed":""};
+    if (mode==="custom") {
+      if (typeof theme.accent!=="string" || !/^#[0-9a-f]{6}$/i.test(theme.accent)) throw Object.assign(new Error("invalid_theme_accent"),{status:400});
+      result.accent=theme.accent.toLowerCase();
+    }
+    if (saved) {
+      if (typeof theme.id!=="string" || !/^[A-Za-z0-9_-]{1,64}$/.test(theme.id)) throw Object.assign(new Error("invalid_saved_theme_id"),{status:400});
+      result.id=theme.id;
+    }
+    return result;
+  };
+  if (!Array.isArray(value.savedThemes) || value.savedThemes.length > 12) throw Object.assign(new Error("invalid_saved_themes"),{status:400});
+  const savedThemes=value.savedThemes.map(theme=>cleanTheme(theme,true));
+  const ids=savedThemes.map(theme=>theme.id);
+  if (new Set(ids).size!==ids.length || savedThemes.some(theme=>theme.mode!=="custom")) throw Object.assign(new Error("invalid_saved_theme_collection"),{status:400});
+  return {schemaVersion:1,updatedAt:new Date().toISOString(),activeTheme:cleanTheme(value.activeTheme),savedThemes};
+}
+
+async function themeOwnerHash(env, request) {
+  const key=request.headers.get("X-EOG-Theme-Key")||"";
+  if(!/^[a-f0-9]{64}$/i.test(key)) throw Object.assign(new Error("invalid_theme_device_key"),{status:401});
+  if(typeof env.EOG_TOKEN_HMAC_KEY!=="string"||env.EOG_TOKEN_HMAC_KEY.length<32) throw Object.assign(new Error("theme_identity_not_configured"),{status:503});
+  return hmacHex(env.EOG_TOKEN_HMAC_KEY,"eog-user-theme-v1:"+key.toLowerCase());
+}
+
+async function enforceThemeWriteLimit(env, ownerHash) {
+  const row=await env.EOG_STATE.prepare(
+    "INSERT INTO user_theme_limits (owner_hash,window_started_at,write_count) VALUES (?,datetime('now'),1) " +
+    "ON CONFLICT(owner_hash) DO UPDATE SET " +
+    "write_count=CASE WHEN window_started_at<=datetime('now','-1 hour') THEN 1 ELSE write_count+1 END, " +
+    "window_started_at=CASE WHEN window_started_at<=datetime('now','-1 hour') THEN datetime('now') ELSE window_started_at END " +
+    "RETURNING write_count"
+  ).bind(ownerHash).first();
+  if(!row) throw Object.assign(new Error("theme_rate_limit_unavailable"),{status:503});
+  if(Number(row.write_count)>MAX_THEME_WRITE_PER_HOUR) throw Object.assign(new Error("theme_write_rate_limited"),{status:429});
+}
+
+async function verifyThemeObject(env, objectKey, bytes, checksum) {
+  const head=await signS3(env,"HEAD",objectKey);
+  if(!head.ok){await head.body?.cancel();throw new Error("theme_object_verification_failed")}
+  const length=Number(head.headers.get("content-length"));
+  const stored=head.headers.get("x-amz-meta-sha256");
+  await head.body?.cancel().catch(()=>{});
+  if(!Number.isFinite(length)||length!==bytes.byteLength) throw new Error("theme_object_size_mismatch");
+  if(stored&&stored!==checksum) throw new Error("theme_object_checksum_mismatch");
+  return {bytes:length,checksumVerified:stored===checksum};
+}
+
+async function getThemeProfile(env,ownerHash) {
+  const key=THEME_PREFIX+"users/"+ownerHash+"/current.json";
+  const response=await signS3(env,"GET",key);
+  if(response.status===404){await response.body?.cancel().catch(()=>{});return null}
+  if(!response.ok){await response.body?.cancel();throw new Error("theme_load_failed")}
+  const bytes=new Uint8Array(await response.arrayBuffer());
+  if(bytes.byteLength>MAX_THEME_BODY_BYTES) throw new Error("stored_theme_too_large");
+  let parsed;
+  try{parsed=JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(bytes))}
+  catch(_){throw new Error("stored_theme_invalid_json")}
+  return validateThemeProfile(parsed);
+}
+
+async function putThemeProfile(env,ownerHash,profile) {
+  const bytes=new TextEncoder().encode(JSON.stringify(profile));
+  if(bytes.byteLength>MAX_THEME_BODY_BYTES) throw Object.assign(new Error("theme_profile_too_large"),{status:413});
+  const checksum=await sha256Hex(bytes),stamp=new Date().toISOString(),versionId=crypto.randomUUID();
+  const currentKey=THEME_PREFIX+"users/"+ownerHash+"/current.json";
+  const versionKey=THEME_PREFIX+"versions/"+ownerHash+"/"+stamp.slice(0,10).replace(/-/g,"/")+"/"+stamp.slice(11,19).replace(/:/g,"")+"-"+versionId+".json";
+  await enforceThemeWriteLimit(env,ownerHash);
+  for(const [objectKey,kind] of [[versionKey,"revision"],[currentKey,"current"]]){
+    const put=await signS3(env,"PUT",objectKey,bytes,{"Content-Type":"application/json; charset=utf-8","x-amz-meta-sha256":checksum,"x-amz-meta-eog-encrypted":"false","x-amz-meta-eog-theme-object":kind});
+    if(!put.ok){await put.body?.cancel();throw new Error(kind==="revision"?"theme_revision_upload_failed":"theme_current_upload_failed")}
+    await put.body?.cancel().catch(()=>{});
+    await verifyThemeObject(env,objectKey,bytes,checksum);
+  }
+  await env.EOG_STATE.prepare(
+    "INSERT INTO user_theme_profiles (owner_hash,updated_at,current_bytes,theme_count) VALUES (?,?,?,?) " +
+    "ON CONFLICT(owner_hash) DO UPDATE SET updated_at=excluded.updated_at,current_bytes=excluded.current_bytes,theme_count=excluded.theme_count"
+  ).bind(ownerHash,profile.updatedAt,bytes.byteLength,1+profile.savedThemes.length).run();
+  await env.EOG_STATE.prepare(
+    "INSERT INTO user_theme_history (object_key,owner_hash,bytes,sha256,created_at) VALUES (?,?,?,?,?)"
+  ).bind(versionKey,ownerHash,bytes.byteLength,checksum,stamp).run();
+  return {saved:true,encrypted:false,prefix:THEME_PREFIX,currentObject:currentKey,revisionObject:versionKey,bytes:bytes.byteLength,checksum};
+}
+
+export async function compactThemeHistory(env) {
+  const usage=await env.EOG_STATE.prepare(
+    "SELECT (SELECT COALESCE(SUM(current_bytes),0) FROM user_theme_profiles) + " +
+    "(SELECT COALESCE(SUM(bytes),0) FROM user_theme_history WHERE archived_at IS NULL) AS active_bytes"
+  ).first();
+  let activeBytes=Number(usage?.active_bytes||0);
+  const result={created:false,activeBytes,thresholdBytes:THEME_ARCHIVE_THRESHOLD_BYTES,archives:[]};
+
+  const pending=await env.EOG_STATE.prepare("SELECT object_key FROM user_theme_history WHERE cleanup_pending=1 ORDER BY created_at LIMIT ?")
+    .bind(THEME_ARCHIVE_BATCH_FILES).all();
+  for(const row of pending.results||[]){
+    const del=await signS3(env,"DELETE",row.object_key);
+    if(del.ok||del.status===404){
+      await del.body?.cancel().catch(()=>{});
+      await env.EOG_STATE.prepare("UPDATE user_theme_history SET cleanup_pending=0 WHERE object_key=?").bind(row.object_key).run();
+    }else await del.body?.cancel().catch(()=>{});
+  }
+
+  for(let round=0;round<2&&activeBytes>=THEME_ARCHIVE_THRESHOLD_BYTES;round++){
+    const query=await env.EOG_STATE.prepare(
+      "SELECT object_key,owner_hash,bytes,sha256,created_at FROM user_theme_history " +
+      "WHERE archived_at IS NULL ORDER BY created_at,object_key LIMIT ?"
+    ).bind(THEME_ARCHIVE_BATCH_FILES).all();
+    const rows=[];let rawBytes=0;
+    for(const row of query.results||[]){
+      const size=Number(row.bytes)||0;
+      if(rows.length&&rawBytes+size>THEME_ARCHIVE_BATCH_BYTES)break;
+      rows.push(row);rawBytes+=size;
+      if(rawBytes>=THEME_ARCHIVE_BATCH_BYTES)break;
+    }
+    if(!rows.length)break;
+    const archiveFiles={},manifestEntries=[];
+    for(const row of rows){
+      const get=await signS3(env,"GET",row.object_key);
+      if(!get.ok){await get.body?.cancel();throw new Error("theme_revision_read_failed")}
+      const data=new Uint8Array(await get.arrayBuffer());
+      if(data.byteLength!==Number(row.bytes)||await sha256Hex(data)!==row.sha256)throw new Error("theme_revision_integrity_mismatch");
+      const path="revisions/"+row.owner_hash+"/"+row.object_key.split("/").pop();
+      archiveFiles[path]=data;
+      manifestEntries.push({sourceObject:row.object_key,archivePath:path,bytes:data.byteLength,sha256:row.sha256});
+    }
+    archiveFiles["manifest.json"]=strToU8(JSON.stringify({
+      schemaVersion:1,service:SERVICE,category:"per-user-themes",encrypted:false,
+      generatedAt:new Date().toISOString(),recordCount:rows.length,entries:manifestEntries
+    },null,2)+"\n");
+    const archiveBytes=zipSync(archiveFiles,{level:6}),archiveSha=await sha256Hex(archiveBytes);
+    const keyHash=(await sha256Hex(rows.map(row=>row.object_key).join("\n"))).slice(0,24),now=new Date();
+    const archiveKey=THEME_PREFIX+"archives/"+now.getUTCFullYear()+"/"+
+      String(now.getUTCMonth()+1).padStart(2,"0")+"/"+now.toISOString().slice(0,10)+"-"+keyHash+".zip";
+    const put=await signS3(env,"PUT",archiveKey,archiveBytes,{"Content-Type":"application/zip","x-amz-meta-sha256":archiveSha,"x-amz-meta-eog-encrypted":"false"});
+    if(!put.ok){await put.body?.cancel();throw new Error("theme_archive_upload_failed")}
+    await put.body?.cancel().catch(()=>{});
+    await verifyThemeObject(env,archiveKey,archiveBytes,archiveSha);
+
+    const archivedAt=new Date().toISOString();
+    for(const row of rows){
+      await env.EOG_STATE.prepare("UPDATE user_theme_history SET archived_at=?,archive_key=?,cleanup_pending=1 WHERE object_key=?")
+        .bind(archivedAt,archiveKey,row.object_key).run();
+    }
+    for(const row of rows){
+      const del=await signS3(env,"DELETE",row.object_key);
+      if(del.ok||del.status===404){
+        await del.body?.cancel().catch(()=>{});
+        await env.EOG_STATE.prepare("UPDATE user_theme_history SET cleanup_pending=0 WHERE object_key=?").bind(row.object_key).run();
+      }else await del.body?.cancel().catch(()=>{});
+    }
+    result.created=true;
+    result.archives.push({objectKey:archiveKey,records:rows.length,originalBytes:rawBytes,archiveBytes:archiveBytes.byteLength,checksum:archiveSha,encrypted:false,verified:true});
+    activeBytes=Math.max(0,activeBytes-rawBytes);
+  }
+  result.activeBytes=activeBytes;
+  return result;
+}
+
 async function checkTokenReuse(env, token) {
   if (typeof token !== "string" || token.length < 8 || token.length > 512) {
     throw Object.assign(new Error("invalid_token_format"), { status: 400 });
@@ -681,7 +860,7 @@ function partialArchives(error) {
   return Array.isArray(error?.partialArchives) ? error.partialArchives : [];
 }
 
-async function handleRequest(request, env) {
+async function handleRequest(request, env, ctx) {
   const url = new URL(request.url);
   const cors = getCors(request, env);
   if (cors === null) return json({ ok: false, error: "origin_not_allowed" }, 403, { Vary: "Origin" });
@@ -766,6 +945,21 @@ async function handleRequest(request, env) {
         encryption: "unavailable",
         error: error instanceof Error ? error.message : "pgp_configuration_failed",
       }, 503, cors || {});
+    }
+  }
+
+  if (url.pathname === "/api/v1/themes" && (request.method === "GET" || request.method === "PUT")) {
+    try {
+      const ownerHash = await themeOwnerHash(env, request);
+      if (request.method === "GET") return json({ ok: true, theme: await getThemeProfile(env, ownerHash), encrypted: false }, 200, cors || {});
+      const profile = validateThemeProfile(await readJson(request, MAX_THEME_BODY_BYTES));
+      const storage = await putThemeProfile(env, ownerHash, profile);
+      if (ctx?.waitUntil) ctx.waitUntil(compactThemeHistory(env).catch(error => {
+        console.error(JSON.stringify({event:"theme_history_compaction_failed",code:error instanceof Error?error.message:"unknown"}));
+      }));
+      return json({ok:true,theme:profile,storage,encrypted:false},200,cors||{});
+    } catch(error) {
+      return json({ok:false,error:error instanceof Error?error.message:"theme_request_failed"},Number(error?.status)||502,cors||{});
     }
   }
 
@@ -880,9 +1074,9 @@ async function handleRequest(request, env) {
 }
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     try {
-      return await handleRequest(request, env);
+      return await handleRequest(request, env, ctx);
     } catch (error) {
       const path = new URL(request.url).pathname;
       console.error(JSON.stringify({
@@ -912,6 +1106,9 @@ export default {
             "DELETE FROM archive_runs WHERE finished_at < datetime('now', '-30 days')"
           ).run();
         }
+        await compactThemeHistory(env).catch(error => {
+          console.error(JSON.stringify({event:"theme_history_compaction_failed",code:error instanceof Error?error.message:"unknown"}));
+        });
         await recordArchiveRun(env, {
           trigger: "scheduled",
           outcome: "success",

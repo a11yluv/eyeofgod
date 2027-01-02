@@ -169,7 +169,7 @@ check('Live diagnostics includes security tests', () => assert.match(liveDiagnos
 check('Live page uses a black theme colour', () => assert.match(liveMarkup, /name="theme-color" content="#000000"/));
 check('Support page uses a black theme colour', () => assert.match(supportMarkup, /name="theme-color" content="#000000"/));
 check('Live diagnostics includes accessibility tests', () => assert.match(liveDiagnostics, /ACCESSIBILITY/));
-check('Live diagnostics logs PASS and FAIL outcomes', () => assert.match(liveDiagnostics, /appendConsole\(passed \? 'PASS' : 'FAIL'/));
+check('Live diagnostics logs PASS, FAIL and N/A outcomes', () => assert.match(liveDiagnostics, /appendConsole\(skipped \? 'INFO' : \(passed \? 'PASS' : 'FAIL'\)/));
 check('Live diagnostics creates a CSV export', () => assert.match(liveDiagnostics, /text\/csv;charset=utf-8/));
 check('Live diagnostics supports result filtering', () => assert.match(liveDiagnostics, /function applyResultFilter/));
 check('Live diagnostics copies console output', () => assert.match(liveDiagnostics, /navigator\.clipboard\.writeText/));

@@ -209,8 +209,8 @@ check('Site and support CSP allow only the EOG theme API origin for connections'
 check('Theme manager supports local backup import and export', () => assert.match(themeManager, /function exportBackup\(\)/) && assert.match(themeManager, /function importBackup\(file\)/));
 check('Theme manager supports secure cross-device sync-key copy', () => assert.match(themeManager, /navigator\.clipboard\.writeText\(key\)/));
 check('Theme manager supports restoring a copied sync key', () => assert.match(themeManager, /eog-theme-use-key/) && assert.match(themeManager, /localStorage\.setItem\(DEVICE_KEY,key\.toLowerCase\(\)\)/));
-check('Site loads current theme manager script', () => assert.match(liveMarkup, /assets\\/js\\/site\\/theme-manager\\.js\\?v=3/));
-check('Support page loads current theme manager script', () => assert.match(supportMarkup, /assets\\/js\\/site\\/theme-manager\\.js\\?v=3/));
+check('Site loads current theme manager script', () => assert.ok(liveMarkup.includes("assets/js/site/theme-manager.js?v=3")));
+check('Support page loads current theme manager script', () => assert.ok(supportMarkup.includes("assets/js/site/theme-manager.js?v=3")));
 check('Theme manager styles current sync-key controls', () => assert.match(themeManagerCss, /eog-theme-key-tools/));
 
 check('Theme manager warns that sync keys are private', () => assert.match(liveMarkup, /anyone with it can read or replace this theme profile/));

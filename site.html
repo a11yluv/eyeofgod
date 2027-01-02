@@ -151,12 +151,17 @@
               <select class="diagnostics-select" id="diagnostics-choice" aria-label="Choose a diagnostic to run">
                 <option value="all">All diagnostics — 100+ tests</option>
               </select>
+              <label class="diagnostics-external-policy" for="diagnostics-csp-external">
+                <input id="diagnostics-csp-external" type="checkbox">
+                Browser security software (e.g. Kaspersky) may modify CSP
+              </label>
               <label class="diagnostics-select-label" for="diagnostics-filter">SHOW RESULTS</label>
               <select class="diagnostics-select" id="diagnostics-filter" aria-label="Filter diagnostics results">
                 <option value="all">All results</option>
                 <option value="pass">Passed</option>
                 <option value="fail">Failed</option>
                 <option value="wait">Not run</option>
+                <option value="skip">Not applicable</option>
               </select>
               <button class="diagnostics-run" id="diagnostics-run" type="button">RUN SELECTED</button>
               <button class="diagnostics-run" id="diagnostics-export" type="button">EXPORT CSV</button>

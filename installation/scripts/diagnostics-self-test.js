@@ -184,6 +184,12 @@ check('Live diagnostics reads the explicit CSP source-lock policy', () => assert
 check('Script source CSP diagnostic checks the source-lock policy', () => assert.match(liveDiagnostics, /cspIsExactly\('script-src', \["'self'"\], strictCsp\)/));
 check('Connect source CSP diagnostic checks the source-lock policy', () => assert.match(liveDiagnostics, /cspIsExactly\('connect-src', \["'self'"\], strictCsp\)/));
 check('Frame source CSP diagnostic checks the source-lock policy', () => assert.match(liveDiagnostics, /cspIsExactly\('frame-src', \["'none'"\], strictCsp\)/));
+check('CSP source-lock checks use the browser-interference tri-state', () => assert.match(liveDiagnostics, /function cspSourceLockResult\(directiveName, expectedTokens\)/));
+check('Diagnostics marks external CSP policy conflicts as not applicable', () => assert.match(liveDiagnostics, /NOT APPLICABLE: Kaspersky or another browser\/host security layer/));
+check('Diagnostics supports persisted Kaspersky override state', () => assert.match(liveDiagnostics, /eyeofgod\.diagnostics\.external-csp\.v1/));
+check('Diagnostics filter includes not-applicable result', () => assert.match(liveMarkup, /option value="skip">Not applicable/));
+check('Live page exposes a browser-security CSP override checkbox', () => assert.match(liveMarkup, /id="diagnostics-csp-external"/));
+check('Diagnostics styles the external CSP override control', () => assert.match(liveCss, /diagnostics-external-policy/));
 check('Live page loads the black theme stylesheet', () => assert.match(liveMarkup, /assets\/css\/theme-black\.css\?v=2/));
 check('Support page loads the black theme stylesheet', () => assert.match(supportMarkup, /assets\/css\/theme-black\.css\?v=2/));
 check('Black theme declares a dark browser color scheme', () => assert.match(blackTheme, /color-scheme:\s*dark/i));

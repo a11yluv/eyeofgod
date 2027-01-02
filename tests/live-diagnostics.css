@@ -356,3 +356,14 @@
   .diagnostics-console summary { font-size: 9px; }
   #diagnostics-console-output { max-height: 260px; }
 }
+
+.diagnostics-external-policy {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  max-width: 230px;
+  color: var(--eog-muted);
+  font-size: 11px;
+  line-height: 1.3;
+}
+.diagnostics-external-policy input { accent-color: var(--eog-accent); }

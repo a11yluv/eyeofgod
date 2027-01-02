@@ -211,7 +211,7 @@ check('Live diagnostics parses CSP directives by their directive name', () => as
 check('Live diagnostics checks CSP source lists with browser-interference handling', () => assert.ok(liveDiagnostics.includes("cspSourceLockResult('script-src', [\"'self'\"])")));
 check('EOG source-lock diagnostics report their declared directive tokens', () => assert.match(liveDiagnostics, /EOG source-lock policy:/));
 check('Failed CSP source-lock checks retain directive detail in their result output', () => assert.match(liveDiagnostics, /isCspSourceLockCheck \? renderedOutput/));
-check('Live diagnostics JavaScript is cache-busted', () => assert.match(liveMarkup, /tests\/live-diagnostics\.js\?v=7/));
+check('Live diagnostics JavaScript is cache-busted', () => assert.match(liveMarkup, /tests\/live-diagnostics\.js\?v=8/));
 
 const creatorDiagnostics = read('installation/standalone/runtime/creator/diagnostics.js');
 const creatorMarkup = read('installation/standalone/runtime/creator/diagnostics.html');

@@ -57,6 +57,10 @@ jobs:
           assert.equal(status.capabilities.storageRoundTripVerification, true);
           assert.equal(status.capabilities.configurationArchiving, false);
           assert.equal(status.capabilities.rawTokenArchiving, false);
+          assert.equal(status.capabilities.perUserThemes, true);
+          assert.equal(status.capabilities.themePreferencesEncrypted, false);
+          assert.equal(status.capabilities.themeHistoryCompressionThresholdBytes, 1024 * 1024 * 1024);
+
 
           const crypto = await get("/api/v1/crypto/status");
           assert.equal(crypto.encryption, "OpenPGP");
@@ -90,6 +94,35 @@ jobs:
           });
           assert.equal(allowedPreflight.status, 204);
           assert.equal(allowedPreflight.headers.get("access-control-allow-origin"), "https://a11yluv.github.io");
+          const themePreflight = await fetch(base + "/api/v1/themes", {
+            method: "OPTIONS",
+            headers: {
+              origin: "https://a11yluv.github.io",
+              "access-control-request-method": "PUT",
+              "access-control-request-headers": "content-type,x-eog-theme-key"
+            },
+            redirect: "error",
+            cache: "no-store"
+          });
+          assert.equal(themePreflight.status, 204);
+          assert.equal(themePreflight.headers.get("access-control-allow-origin"), "https://a11yluv.github.io");
+          assert.match(themePreflight.headers.get("access-control-allow-headers") || "", /x-eog-theme-key/i);
+
+          const themeRead = await fetch(base + "/api/v1/themes", {
+            headers: {
+              origin: "https://a11yluv.github.io",
+              "X-EOG-Theme-Key": (await import("node:crypto")).randomBytes(32).toString("hex"),
+              accept: "application/json"
+            },
+            redirect: "error",
+            cache: "no-store"
+          });
+          assert.equal(themeRead.status, 200, "per-user themes route should accept a valid device capability");
+          const themeBody = await themeRead.json();
+          assert.equal(themeBody.ok, true);
+          assert.equal(themeBody.encrypted, false, "theme preferences must stay outside the PGP log pipeline");
+          assert.equal(themeBody.theme, null, "a fresh test device key should not have a stored profile");
+
 
           const privateStatus = await fetch(base + "/api/v1/archive/status", {
             headers: { accept: "application/json" },
@@ -156,5 +189,8 @@ jobs:
             storageWriteReadDeleteProbe: "available and authentication-gated",
             corsOriginPolicy: "passed",
             privateRoutesRequireAuthentication: "passed",
+            perUserThemesApi: "passed",
+            themesStoredOutsidePgpArchive: true,
+            themeCorsCustomHeader: "passed",
           }, null, 2));
           NODE

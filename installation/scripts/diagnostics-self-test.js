@@ -184,15 +184,15 @@ check('Live diagnostics reads the explicit CSP source-lock policy', () => assert
 check('Script source CSP diagnostic checks the source-lock policy', () => assert.match(liveDiagnostics, /cspIsExactly\('script-src', \["'self'"\], strictCsp\)/));
 check('Connect source CSP diagnostic checks the source-lock policy', () => assert.match(liveDiagnostics, /cspIsExactly\('connect-src', \["'self'"\], strictCsp\)/));
 check('Frame source CSP diagnostic checks the source-lock policy', () => assert.match(liveDiagnostics, /cspIsExactly\('frame-src', \["'none'"\], strictCsp\)/));
-check('Live page loads the black theme stylesheet', () => assert.match(liveMarkup, /assets\/css\/theme-black\.css\?v=1/));
-check('Support page loads the black theme stylesheet', () => assert.match(supportMarkup, /assets\/css\/theme-black\.css\?v=1/));
+check('Live page loads the black theme stylesheet', () => assert.match(liveMarkup, /assets\/css\/theme-black\.css\?v=2/));
+check('Support page loads the black theme stylesheet', () => assert.match(supportMarkup, /assets\/css\/theme-black\.css\?v=2/));
 check('Black theme declares a dark browser color scheme', () => assert.match(blackTheme, /color-scheme:\s*dark/i));
-check('Black theme uses a pure black page canvas', () => assert.match(blackTheme, /background:\s*#000(?:;|\s)/i));
+check('Black theme uses a pure black page canvas', () => assert.match(blackTheme, /--eog-bg:#000/i));
 check('Live diagnostics parses CSP directives by their directive name', () => assert.match(liveDiagnostics, /function cspTokens\(directiveName, policy = siteCsp\)/));
 check('Live diagnostics checks CSP source lists exactly', () => assert.ok(liveDiagnostics.includes("cspIsExactly('script-src', [\"'self'\"], strictCsp)")));
 check('Failed CSP diagnostics report declared directive tokens', () => assert.match(liveDiagnostics, /Enforcing policy connect-src:/));
 check('Failed CSP source-lock checks retain directive detail in their result output', () => assert.match(liveDiagnostics, /isCspSourceLockCheck \? renderedOutput/));
-check('Live diagnostics JavaScript is cache-busted', () => assert.match(liveMarkup, /tests\/live-diagnostics\.js\?v=6/));
+check('Live diagnostics JavaScript is cache-busted', () => assert.match(liveMarkup, /tests\/live-diagnostics\.js\?v=7/));
 
 const creatorDiagnostics = read('installation/standalone/runtime/creator/diagnostics.js');
 const creatorMarkup = read('installation/standalone/runtime/creator/diagnostics.html');

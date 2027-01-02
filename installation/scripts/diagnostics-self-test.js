@@ -204,6 +204,10 @@ check('Site and support CSP allow only the EOG theme API origin for connections'
 });
 
 check('Theme manager supports local backup import and export', () => assert.match(themeManager, /function exportBackup\(\)/) && assert.match(themeManager, /function importBackup\(file\)/));
+check('Theme manager supports secure cross-device sync-key copy', () => assert.match(themeManager, /navigator\.clipboard\.writeText\(key\)/));
+check('Theme manager supports restoring a copied sync key', () => assert.match(themeManager, /eog-theme-use-key/) && assert.match(themeManager, /localStorage\.setItem\(DEVICE_KEY,key\.toLowerCase\(\)\)/));
+check('Theme manager warns that sync keys are private', () => assert.match(siteMarkup, /anyone with it can read or replace this theme profile/));
+
 check('Theme manager stylesheet styles an accessible dialog', () => assert.match(themeManagerCss, /eog-theme-dialog::backdrop/));
 check('Theme palette CSS supports white and custom backgrounds', () => assert.match(blackTheme, /data-eog-theme="white"/) && assert.match(blackTheme, /data-eog-background="white"/));
 check('Black theme uses a pure black page canvas', () => assert.match(blackTheme, /--eog-bg:#000/i));

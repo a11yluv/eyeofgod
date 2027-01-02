@@ -20,8 +20,8 @@
   <script defer src="assets/js/shared/device-profile.js?v=1"></script>
   <script defer src="assets/js/site/site.js?v=9"></script>
   <script defer src="tests/live-diagnostics.js?v=8"></script>
-  <script defer src="assets/js/site/theme-manager.js?v=1"></script>
-  <link rel="stylesheet" href="assets/css/theme-manager.css?v=1">
+  <script defer src="assets/js/site/theme-manager.js?v=2"></script>
+  <link rel="stylesheet" href="assets/css/theme-manager.css?v=2">
   </head>
 <body>
   <main id="site-content">
@@ -220,6 +220,16 @@
   </div>
   <div class="eog-theme-preview" aria-label="Generated palette preview"><div class="eog-theme-preview-banner" id="eog-theme-preview-banner"></div><div class="eog-theme-swatches" id="eog-theme-swatches"></div><p id="eog-theme-preview-caption">Previewing the selected theme.</p></div>
   <div class="eog-theme-actions"><button class="eog-theme-primary" id="eog-theme-save" type="button">SAVE ON THIS DEVICE</button><button id="eog-theme-sync" type="button">SYNC TO PRIVATE BUCKET</button><button id="eog-theme-load" type="button">LOAD FROM BUCKET</button><button id="eog-theme-export" type="button">EXPORT BACKUP</button><button id="eog-theme-import" type="button">IMPORT BACKUP</button><input id="eog-theme-import-file" type="file" accept="application/json,.json" hidden></div>
+
+  <div class="eog-theme-key-tools">
+    <label for="eog-theme-sync-key">PRIVATE SYNC KEY</label>
+    <div class="eog-theme-key-row">
+      <input id="eog-theme-sync-key" type="password" inputmode="text" maxlength="64" autocomplete="off" spellcheck="false" placeholder="Paste a 64-character key from another device">
+      <button id="eog-theme-use-key" type="button">USE KEY</button>
+      <button id="eog-theme-copy-key" type="button">COPY KEY</button>
+    </div>
+    <p>Copy this browser's key to sync the same theme on another device. Treat it like a password: anyone with it can read or replace this theme profile.</p>
+  </div>
   <p class="eog-theme-storage-note">Bucket sync stores theme names and colour preferences under <code>everything/peruserthemes/</code>. EOG does not PGP-encrypt these preferences. A random device key protects access; it is not your name or email. Export a backup before clearing site data.</p>
   <p class="eog-theme-status" id="eog-theme-status" role="status" aria-live="polite">Your current appearance is ready.</p>
  </div>

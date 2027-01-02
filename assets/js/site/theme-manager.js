@@ -30,6 +30,39 @@ function importBackup(file){const reader=new FileReader();reader.onload=()=>{con
 open.addEventListener('click',()=>{apply(profile.activeTheme);renderSaved();if(dialog.showModal)dialog.showModal();else dialog.setAttribute('open','');mode.focus()});$('eog-theme-close').addEventListener('click',()=>dialog.close());dialog.addEventListener('click',e=>{if(e.target===dialog)dialog.close()});
 mode.addEventListener('change',()=>apply(formTheme()));[bg,accent,name].forEach(x=>x.addEventListener('input',()=>{mode.value='custom';custom.hidden=false;apply(formTheme())}));
 saved.addEventListener('change',()=>{const t=profile.savedThemes.find(x=>x.id===saved.value);if(t){mode.value='custom';bg.value=t.background;accent.value=t.accent;name.value=t.name;apply(t)}});
+$('eog-theme-copy-key').addEventListener('click',async()=>{
+  try {
+    const key=deviceKey();
+    if(!navigator.clipboard?.writeText)throw new Error('clipboard_unavailable');
+    await navigator.clipboard.writeText(key);
+    message('Private sync key copied. Paste it into the theme settings on your other device.');
+  } catch (_) {
+    const input=$('eog-theme-sync-key');
+    try {
+      input.value=deviceKey();
+      input.type='text';
+      input.focus();
+      input.select();
+      message('Clipboard access is unavailable. Your key is shown in the field; copy it manually and keep it private.');
+    } catch (error) {
+      message('Could not access this browser\'s sync key: '+error.message);
+    }
+  }
+});
+$('eog-theme-use-key').addEventListener('click',async()=>{
+  const input=$('eog-theme-sync-key');
+  const key=input.value.trim();
+  if(!/^[a-f0-9]{64}$/i.test(key)){message('Enter a 64-character hexadecimal sync key.');return}
+  try {
+    localStorage.setItem(DEVICE_KEY,key.toLowerCase());
+    input.value='';
+    input.type='password';
+    message('Sync key set. Loading the matching theme profile…');
+    await load();
+  } catch (error) {
+    message('Could not set this sync key: '+error.message);
+  }
+});
 $('eog-theme-save').addEventListener('click',saveLocal);$('eog-theme-sync').addEventListener('click',sync);$('eog-theme-load').addEventListener('click',load);$('eog-theme-export').addEventListener('click',exportBackup);$('eog-theme-import').addEventListener('click',()=>$('eog-theme-import-file').click());$('eog-theme-import-file').addEventListener('change',e=>{if(e.target.files?.[0])importBackup(e.target.files[0]);e.target.value=''});
 apply(profile.activeTheme);renderSaved();
 })();

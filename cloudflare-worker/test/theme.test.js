@@ -13,28 +13,30 @@ const PROFILE = {
 
 function mockDatabase({ activeBytes = 0, historyRow = null } = {}) {
   let archived = false;
+  const calls = [];
   return {
+    calls,
     prepare(sql) {
-      return {
-        bind(...args) {
-          return {
-            async first() {
-              if (sql.includes("user_theme_limits")) return { write_count: 1 };
-              if (sql.includes("AS active_bytes")) return { active_bytes: activeBytes };
-              return null;
-            },
-            async run() {
-              if (sql.includes("SET archived_at")) archived = true;
-              return { success: true };
-            },
-            async all() {
-              if (sql.includes("cleanup_pending = 1")) return { results: [] };
-              if (sql.includes("archived_at IS NULL")) return { results: historyRow && !archived ? [historyRow] : [] };
-              return { results: [] };
-            },
-          };
+      let args = [];
+      const statement = {
+        bind(...values) { args = values; return statement; },
+        async first() {
+          if (sql.includes("user_theme_limits")) return { write_count: 1 };
+          if (sql.includes("AS active_bytes")) return { active_bytes: activeBytes };
+          return null;
+        },
+        async run() {
+          calls.push({ sql, args });
+          if (sql.includes("SET archived_at")) archived = true;
+          return { success: true };
+        },
+        async all() {
+          if (sql.includes("cleanup_pending = 1")) return { results: [] };
+          if (sql.includes("archived_at IS NULL")) return { results: historyRow && !archived ? [historyRow] : [] };
+          return { results: [] };
         },
       };
+      return statement;
     },
     get archived() { return archived; },
   };

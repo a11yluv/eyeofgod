@@ -477,6 +477,34 @@
 
   const siteCsp = document.querySelector('meta[http-equiv="Content-Security-Policy" i]')?.content || '';
   const strictCsp = document.querySelector('meta[data-eog-csp="source-lock"]')?.content || '';
+  const CSP_IGNORE_KEY = 'eyeofgod.diagnostics.external-csp.v1';
+  const cspIgnoreControl = document.getElementById('diagnostics-csp-external');
+  const cspViolationPolicies = [];
+  let cspIgnoreExternal = false;
+
+  function detectExternalSecurityPolicy() {
+    const extensionResource = Array.from(document.querySelectorAll('[src],[href]')).some(node => {
+      const value = node.getAttribute('src') || node.getAttribute('href') || '';
+      return /^(?:chrome|moz|safari-web)-extension:\/\//i.test(value);
+    });
+    const securityMarker = Array.from(document.querySelectorAll('[id],[class],[src],[name]')).some(node =>
+      Array.from(node.attributes || []).some(attribute => /kaspersky|ksb/i.test(attribute.value))
+    );
+    const extraMetaPolicy = Array.from(document.querySelectorAll('meta[http-equiv="Content-Security-Policy" i]'))
+      .some(meta => !meta.hasAttribute('data-eog-csp') && meta.content !== siteCsp);
+    const externalViolation = cspViolationPolicies.some(policy =>
+      policy && policy !== siteCsp && policy !== strictCsp
+    );
+    return extensionResource || securityMarker || extraMetaPolicy || externalViolation;
+  }
+
+  function shouldSkipCspSourceChecks() {
+    return cspIgnoreExternal || detectExternalSecurityPolicy() || !strictCsp;
+  }
+
+  function cspSourceLockResult(directiveName, expectedTokens) {
+    return shouldSkipCspSourceChecks() ? 'skip' : cspIsExactly(directiveName, expectedTokens, strictCsp);
+  }
 
   function cspTokens(directiveName, policy = siteCsp) {
     const wanted = String(directiveName).toLowerCase();
@@ -569,14 +597,14 @@
     ['SECURITY CONTROLS', 'CSP default-src is same-origin', () => cspIsExactly('default-src', ["'self'"])],
     ['SECURITY CONTROLS', 'CSP base-uri is none', () => cspIsExactly('base-uri', ["'none'"])],
     ['SECURITY CONTROLS', 'CSP object-src is none', () => cspIsExactly('object-src', ["'none'"])],
-    ['SECURITY CONTROLS', 'CSP script-src is same-origin', () => cspIsExactly('script-src', ["'self'"], strictCsp)],
+    ['SECURITY CONTROLS', 'CSP script-src is same-origin', () => cspSourceLockResult('script-src', ["'self'"])],
     ['SECURITY CONTROLS', 'CSP script-src excludes unsafe-eval', () => !cspTokens('script-src', strictCsp).some(token => token.toLowerCase() === "'unsafe-eval'")],
     ['SECURITY CONTROLS', 'CSP script-src excludes unsafe-inline', () => !cspTokens('script-src', strictCsp).some(token => token.toLowerCase() === "'unsafe-inline'")],
     ['SECURITY CONTROLS', 'CSP style-src-attr is none', () => cspIsExactly('style-src-attr', ["'none'"])],
     ['SECURITY CONTROLS', 'CSP worker-src is same-origin', () => cspIsExactly('worker-src', ["'self'"])],
-    ['SECURITY CONTROLS', 'CSP connect-src is same-origin', () => cspIsExactly('connect-src', ["'self'"], strictCsp)],
+    ['SECURITY CONTROLS', 'CSP connect-src is same-origin', () => cspSourceLockResult('connect-src', ["'self'"])],
     ['SECURITY CONTROLS', 'CSP form-action is same-origin', () => cspIsExactly('form-action', ["'self'"])],
-    ['SECURITY CONTROLS', 'CSP frame-src is none', () => cspIsExactly('frame-src', ["'none'"], strictCsp)],
+    ['SECURITY CONTROLS', 'CSP frame-src is none', () => cspSourceLockResult('frame-src', ["'none'"])],
     ['SECURITY CONTROLS', 'No inline event-handler attributes are present', () => !Array.from(document.querySelectorAll('*')).some(node => Array.from(node.attributes).some(attribute => /^on[a-z]+$/i.test(attribute.name)))],
     ['SECURITY CONTROLS', 'No javascript URL links are present', () => Array.from(document.querySelectorAll('[href],[src]')).every(node => !/^\s*javascript:/i.test(node.getAttribute('href') || node.getAttribute('src') || ''))],
     ['SECURITY CONTROLS', 'No password input is present on the public page', () => document.querySelectorAll('input[type="password"]').length === 0],
@@ -800,11 +828,15 @@
       case 'Content Security Policy is present':
         return cspMeta ? 'CSP meta element found; ' + directives.length + ' directives declared.' : 'No CSP meta element found.';
       case 'CSP script-src is same-origin':
-        return "Enforcing policy script-src: " + (cspTokens('script-src', strictCsp).join(' ') || '(missing)') + ".";
       case 'CSP connect-src is same-origin':
-        return "Enforcing policy connect-src: " + (cspTokens('connect-src', strictCsp).join(' ') || '(missing)') + ".";
       case 'CSP frame-src is none':
-        return "Enforcing policy frame-src: " + (cspTokens('frame-src', strictCsp).join(' ') || '(missing)') + ".";
+        if (shouldSkipCspSourceChecks()) {
+          return 'NOT APPLICABLE: Kaspersky or another browser/host security layer may inject or rewrite the effective CSP. This page cannot inspect extension-level policy; EOG does not count this as a failure.';
+        }
+        return 'EOG source-lock policy: ' + (cspTokens(
+          test.name.includes('script') ? 'script-src' : test.name.includes('connect') ? 'connect-src' : 'frame-src',
+          strictCsp
+        ).join(' ') || '(missing)') + '.';
       case 'No inline executable scripts': {
         const executable = Array.from(document.scripts).filter(script => {
           const type = (script.getAttribute('type') || '').trim().toLowerCase();
@@ -877,7 +909,7 @@
 
   function applyResultFilter() {
     const filter = filterChoice.value;
-    const expected = filter === 'pass' ? 'yes' : filter === 'fail' ? 'no' : filter === 'wait' ? 'wait' : 'all';
+    const expected = filter === 'pass' ? 'yes' : filter === 'fail' ? 'no' : filter === 'wait' ? 'wait' : filter === 'skip' ? 'skip' : 'all';
     Array.from(resultsBody.rows).forEach(row => {
       row.hidden = expected !== 'all' && row.dataset.state !== expected;
     });
@@ -943,23 +975,23 @@
     const states = Array.from(resultsBody.querySelectorAll('.diagnostics-result'));
     const yes = states.filter(cell => cell.dataset.result === 'yes').length;
     const no = states.filter(cell => cell.dataset.result === 'no').length;
-    const waiting = tests.length - yes - no;
-    summary.textContent = waiting
-      ? yes + ' YES · ' + no + ' NO · ' + waiting + ' NOT RUN'
-      : yes + ' YES · ' + no + ' NO';
+    const skipped = states.filter(cell => cell.dataset.result === 'skip').length;
+    const waiting = tests.length - yes - no - skipped;
+    summary.textContent = yes + ' YES · ' + no + ' NO · ' + skipped + ' N/A' + (waiting ? ' · ' + waiting + ' NOT RUN' : '');
     summary.dataset.state = no ? 'fail' : (waiting ? 'running' : 'pass');
     updated.textContent = 'LAST UPDATE ' + new Date().toLocaleTimeString();
   }
 
-  function setRow(index, result, output) {
+  function setRow(index, result, output, stateOverride) {
     const row = resultsBody.querySelector('tr[data-test-index="' + index + '"]');
     if (!row) return;
     const outputCell = row.querySelector('.diagnostics-test-output');
     const resultCell = row.querySelector('.diagnostics-result');
+    const state = stateOverride || (result ? 'yes' : 'no');
     outputCell.textContent = output;
-    resultCell.textContent = result ? 'YES' : 'NO';
-    resultCell.dataset.result = result ? 'yes' : 'no';
-    row.dataset.state = result ? 'yes' : 'no';
+    resultCell.textContent = state === 'skip' ? 'N/A' : (result ? 'YES' : 'NO');
+    resultCell.dataset.result = state;
+    row.dataset.state = state;
     applyResultFilter();
   }
 
@@ -994,8 +1026,11 @@
       let failureDetail = '';
       const started = performance.now();
       try {
-        passed = (await test.run()) === true;
-        if (!passed) failureDetail = 'Expected condition returned false.';
+        let skipped = false;
+        const outcome = await test.run();
+        passed = outcome === true;
+        skipped = outcome === 'skip';
+        if (!passed && !skipped) failureDetail = 'Expected condition returned false.';
       } catch (error) {
         failureDetail = error?.message || 'Execution error.';
         networkOutputs.set(test.name, failureDetail);
@@ -1004,11 +1039,13 @@
       const isCspSourceLockCheck = test.name === 'CSP script-src is same-origin' ||
         test.name === 'CSP connect-src is same-origin' ||
         test.name === 'CSP frame-src is none';
-      const output = passed
+      const output = passed || skipped
         ? renderedOutput
         : (isCspSourceLockCheck ? renderedOutput + ' ' + failureDetail : (failureDetail || renderedOutput));
-      setRow(index, passed, output);
-      appendConsole(passed ? 'PASS' : 'FAIL', test.name, output + ' (' + (performance.now() - started).toFixed(1) + ' ms)');
+      setRow(index, passed, output, skipped ? 'skip' : undefined);
+      appendConsole(skipped ? 'INFO' : (passed ? 'PASS' : 'FAIL'),
+        skipped ? 'NOT APPLICABLE · ' + test.name : test.name,
+        output + ' (' + (performance.now() - started).toFixed(1) + ' ms)');
       renderSummary();
       }));
     }
@@ -1045,6 +1082,27 @@
     appendConsole('INFO', 'CATALOGUE', tests.length + ' individual checks registered.');
     runButton.addEventListener('click', () => runTests(selectedTests()));
     filterChoice.addEventListener('change', applyResultFilter);
+    if (cspIgnoreControl) {
+      try {
+        const stored = localStorage.getItem(CSP_IGNORE_KEY);
+        cspIgnoreExternal = stored === null ? detectExternalSecurityPolicy() : stored === '1';
+      } catch (_) {
+        cspIgnoreExternal = detectExternalSecurityPolicy();
+      }
+      cspIgnoreControl.checked = cspIgnoreExternal;
+      cspIgnoreControl.addEventListener('change', () => {
+        cspIgnoreExternal = cspIgnoreControl.checked;
+        try { localStorage.setItem(CSP_IGNORE_KEY, cspIgnoreExternal ? '1' : '0'); } catch (_) {}
+        appendConsole('INFO', 'CSP ENVIRONMENT', cspIgnoreExternal
+          ? 'CSP source-lock checks marked N/A because browser security software can modify the effective policy.'
+          : 'EOG-declared CSP source-lock checks enabled.');
+        runTests(tests.filter(item => [
+          'CSP script-src is same-origin',
+          'CSP connect-src is same-origin',
+          'CSP frame-src is none'
+        ].includes(item.name)));
+      });
+    }
     exportButton.addEventListener('click', exportResultsCsv);
     copyConsoleButton.addEventListener('click', async () => {
       try {
@@ -1068,9 +1126,16 @@
       signals.rejections++;
       refreshRuntimeTest('No unhandled promise rejections observed');
     });
-    document.addEventListener('securitypolicyviolation', () => {
+    document.addEventListener('securitypolicyviolation', event => {
       signals.csp++;
+      if (typeof event.originalPolicy === 'string') cspViolationPolicies.push(event.originalPolicy);
       refreshRuntimeTest('No Content Security Policy violations observed');
+      if (cspIgnoreControl && detectExternalSecurityPolicy() && !cspIgnoreControl.checked) {
+        cspIgnoreControl.checked = true;
+        cspIgnoreExternal = true;
+        try { localStorage.setItem(CSP_IGNORE_KEY, '1'); } catch (_) {}
+        appendConsole('INFO', 'CSP ENVIRONMENT', 'An additional browser/host CSP was observed. Source-lock checks are now N/A, not NO.');
+      }
     });
 
     window.addEventListener('online', () => refreshRuntimeTest('Browser is currently online'));

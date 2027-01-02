@@ -22,7 +22,7 @@ jobs:
         with:
           node-version: 22
 
-      - name: Check live API, PGP recipient and Hugging Face storage
+      - name: Check live API, PGP recipient, storage and per-user theme routes
         shell: bash
         run: |
           node --input-type=module <<'NODE'

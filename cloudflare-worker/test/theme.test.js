@@ -97,6 +97,14 @@ test("theme validation keeps only the permitted appearance fields", () => {
   assert.equal(clean.savedThemes.length, 1);
 });
 
+test("theme validation preserves the stored update timestamp when loading", () => {
+  const updatedAt = "2027-01-02T08:00:00.000Z";
+  const loaded = validateThemeProfile({ ...PROFILE, updatedAt }, { preserveUpdatedAt: true });
+  assert.equal(loaded.updatedAt, updatedAt);
+  const newlySaved = validateThemeProfile({ ...PROFILE, updatedAt }, { preserveUpdatedAt: false });
+  assert.notEqual(newlySaved.updatedAt, updatedAt);
+});
+
 test("theme validation rejects invalid accents, names and excess saved presets", () => {
   assert.throws(() => validateThemeProfile({
     schemaVersion: 1,

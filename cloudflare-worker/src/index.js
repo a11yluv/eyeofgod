@@ -623,7 +623,7 @@ async function ingestArchiveRecord(env, body) {
 }
 
 
-export function validateThemeProfile(value) {
+export function validateThemeProfile(value, { preserveUpdatedAt = false } = {}) {
   if (!value || typeof value !== "object" || Array.isArray(value) || value.schemaVersion !== 1) {
     throw Object.assign(new Error("invalid_theme_profile"), { status: 400 });
   }
@@ -652,7 +652,15 @@ export function validateThemeProfile(value) {
   const savedThemes=value.savedThemes.map(theme=>cleanTheme(theme,true));
   const ids=savedThemes.map(theme=>theme.id);
   if (new Set(ids).size!==ids.length || savedThemes.some(theme=>theme.mode!=="custom")) throw Object.assign(new Error("invalid_saved_theme_collection"),{status:400});
-  return {schemaVersion:1,updatedAt:new Date().toISOString(),activeTheme:cleanTheme(value.activeTheme),savedThemes};
+  const storedUpdatedAt = typeof value.updatedAt === "string" && Number.isFinite(Date.parse(value.updatedAt))
+    ? value.updatedAt
+    : null;
+  return {
+    schemaVersion: 1,
+    updatedAt: preserveUpdatedAt && storedUpdatedAt ? storedUpdatedAt : new Date().toISOString(),
+    activeTheme: cleanTheme(value.activeTheme),
+    savedThemes,
+  };
 }
 
 async function themeOwnerHash(env, request) {
@@ -695,7 +703,7 @@ async function getThemeProfile(env,ownerHash) {
   let parsed;
   try{parsed=JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(bytes))}
   catch(_){throw new Error("stored_theme_invalid_json")}
-  return validateThemeProfile(parsed);
+  return validateThemeProfile(parsed, { preserveUpdatedAt: true });
 }
 
 async function putThemeProfile(env,ownerHash,profile) {
@@ -904,6 +912,9 @@ async function handleRequest(request, env, ctx) {
         storageRoundTripVerification: true,
         configurationArchiving: false,
         rawTokenArchiving: false,
+        perUserThemes: true,
+        themePreferencesEncrypted: false,
+        themeHistoryCompressionThresholdBytes: THEME_ARCHIVE_THRESHOLD_BYTES,
       },
     }, 200, cors || {});
   }

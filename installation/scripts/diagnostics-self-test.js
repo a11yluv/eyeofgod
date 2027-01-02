@@ -197,6 +197,9 @@ check('Support page loads the black theme stylesheet', () => assert.match(suppor
 check('Black theme declares a dark browser color scheme', () => assert.match(blackTheme, /color-scheme:\s*dark/i));
 check('Theme dialog is included on site and support pages', () => assert.match(liveMarkup, /id="eog-theme-dialog"/) && assert.match(supportMarkup, /id="eog-theme-dialog"/));
 check('Theme manager generates its palette locally', () => assert.match(themeManager, /function palette\(t\)/));
+check('Theme palette generator raises accent contrast for black and white backgrounds', () => assert.match(themeManager, /while\(lum\(main\)<\.18/) && assert.match(themeManager, /while\(lum\(main\)>\.16/));
+check('Theme dialog clears any revealed sync key on close', () => assert.match(themeManager, /keyField\.value='';keyField\.type='password'/));
+
 check('Theme manager sync does not expose archive bearer credentials', () => assert.match(themeManager, /api\/v1\/themes/) && assert.doesNotMatch(themeManager, /EOG_INGEST_TOKEN|Authorization:\s*Bearer/));
 check('Site and support CSP allow only the EOG theme API origin for connections', () => {
   assert.match(liveMarkup, /connect-src 'self' https:\/\/eog-api\.eyeofgods\.workers\.dev/);

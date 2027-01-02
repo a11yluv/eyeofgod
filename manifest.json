@@ -1,0 +1,23 @@
+{
+  "entrypoint": "worker.js",
+  "bytes": 428645,
+  "sha256": "e4acf0beeba6b71b451c6fba50a7fcd7d1dd7b7cf083b4c74fdd0bc77e65ae6d",
+  "dependencies": {
+    "openpgp": "6.4.0",
+    "fflate": "0.8.2"
+  },
+  "parts": [
+    "parts/worker-0000.txt",
+    "parts/worker-0001.txt",
+    "parts/worker-0002.txt",
+    "parts/worker-0003.txt",
+    "parts/worker-0004.txt",
+    "parts/worker-0005.txt",
+    "parts/worker-0006.txt",
+    "parts/worker-0007.txt",
+    "parts/worker-0008.txt",
+    "parts/worker-0009.txt",
+    "parts/worker-0010.txt"
+  ],
+  "sourceCommit": "0fe4a1af5d9f0ed40d5fc6ba2156e51d29585653"
+}
